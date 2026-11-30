@@ -200,8 +200,15 @@ assert.match(page, /write\(root\.pendingJson \+ "\\n"\)/);
 assert.doesNotMatch(page, /confirmed\s*:\s*true/, 'only OmaBridgeModel.confirmedRequest adds confirmation');
 assert.doesNotMatch(page, /console\.|savePrefs|resultText/, 'responses are never logged or saved');
 assert.match(page, /onClosed: \{\s*root\.created = null;/, 'closing the invitation dialog forgets it');
-assert.match(core, /\{ title: t\(uiLang, "omabridge"\), page: 9, devOnly: false \}/);
-assert.match(core, /OmaBridgePage \{[\s\S]*?visible: root\.currentTab === 9/);
+assert.match(core, /\{ title: t\(uiLang, "omabridge"\), page: 9, devOnly: false, omabridge: true \}/);
+assert.match(core, /property bool omabridgeOn: false/, 'OmaBridge is off by default');
+assert.match(core, /omabridgeOn = d\.omabridgeOn === true/, 'only an explicit choice turns it on');
+assert.match(core, /\(!tab\.omabridge \|\| omabridgeOn\)/, 'its page is hidden while off');
+assert.match(shell, /\(!tab\.omabridge \|\| core\.omabridgeOn\)/, 'the window navigation hides it too');
+assert.match(core, /function setOmabridge\(on\)[\s\S]*?currentTab === 9\)\s*root\.currentTab = root\.profilesPage/, 'turning it off leaves its page');
+assert.match(core, /onClicked: root\.setOmabridge\(!root\.omabridgeOn\)/);
+for (const lang of Object.keys(catalog)) for (const key of ['omabridgeToggle', 'omabridgeToggleDetail']) assert.ok(catalog[lang][key], `${lang} ${key}`);
+assert.match(core, /OmaBridgePage \{[\s\S]*?visible: root\.omabridgeOn && root\.currentTab === 9/);
 assert.match(core, /devices"\), page: 4[^\n]*\n[^\n]*"omabridge"/, 'OmaBridge follows Devices in the navigation');
 assert.doesNotMatch(core, /tabs\.length - 1/, 'Profiles is addressed by page, not by position');
 assert.match(shell, /core\.currentTab = navigationTabs\[index\]\.page/);
@@ -216,8 +223,9 @@ assert.equal(catalog.es.omabridgeInstall, 'Instala o actualiza OmaBridge para ge
 assert.doesNotMatch(page + fs.readFileSync(path.join(repo, 'desktop/OmaBridgeModel.js'), 'utf8'), /omarchy-t3-client|ot3_missing/, 'the panel does not depend on T3 Code');
 for (const key of keys) if (/%1/.test(catalog.en[key])) assert.match(catalog.es[key], /%1/, key);
 
-// The helper finds `omabridge` on PATH, in ~/.local/bin or bundled with T3 Code,
-// skips a release without `manage`, and reports when none is usable.
+// The helper finds `omabridge` on PATH or in ~/.local/bin, skips a release
+// without `manage`, and reports when none is usable. Omarchy T3 Code is
+// discontinued: its bundled copy is never used.
 const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'omabridge-client-'));
 const fake = path.join(repo, 'tests/fixtures/fake-omabridge');
 const install = (file, source) => {
@@ -242,13 +250,18 @@ assert.deepEqual(JSON.parse(run(oldHome, '{"action":"read"}').stdout), { error: 
 const layouts = {
   path: home => { install(path.join(home, 'tools/omabridge'), fake); return `${home}/tools:`; },
   local: home => { install(path.join(home, '.local/bin/omabridge'), fake); return ''; },
-  bundled: home => {
-    install(path.join(home, '.local/bin/omabridge'));
-    install(path.join(home, '.config/omarchy/plugins/omarchy-t3-code/bin/omabridge'), fake);
-    return '';
-  },
-  'bundled-id': home => { install(path.join(home, '.config/omarchy/plugins/io.github.avillagran.omarchy-t3-code/bin/omabridge'), fake); return ''; }
+  fallback: home => {
+    install(path.join(home, 'tools/omabridge'));
+    install(path.join(home, '.local/bin/omabridge'), fake);
+    return `${home}/tools:`;
+  }
 };
+const t3Home = path.join(fixture, 't3-code');
+install(path.join(t3Home, '.config/omarchy/plugins/omarchy-t3-code/bin/omabridge'), fake);
+install(path.join(t3Home, '.config/omarchy/plugins/io.github.avillagran.omarchy-t3-code/bin/omabridge'), fake);
+assert.deepEqual(JSON.parse(run(t3Home, '{"action":"read"}').stdout), { error: 'omabridge_missing' },
+  'the copy bundled with Omarchy T3 Code is ignored');
+assert.doesNotMatch(fs.readFileSync(path.join(repo, 'bin/omabridge-client'), 'utf8'), /t3-code/);
 for (const [name, layout] of Object.entries(layouts)) {
   const home = path.join(fixture, name);
   const extraPath = layout(home);

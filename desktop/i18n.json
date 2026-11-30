@@ -418,7 +418,7 @@
     "tmCores": "Per-core CPU graph",
     "omabridge": "OmaBridge",
     "omabridgeTitle": "OmaBridge",
-    "omabridgeIntro": "Private links between your devices with OmaBridge. Only devices you approve can reach this one. T3 Code and other panels manage the same OmaBridge.",
+    "omabridgeIntro": "Private links between your devices with OmaBridge. Only devices you approve can reach this one.",
     "omabridgeRefresh": "Refresh",
     "omabridgeChecking": "Checking OmaBridge…",
     "omabridgeThisDevice": "This device",
@@ -500,9 +500,9 @@
     "omabridgeErrorInvalidResponse": "OmaBridge returned an unexpected answer.",
     "omabridgeErrorGeneric": "OmaBridge could not complete the request.",
     "omabridgeInstall": "Install or update OmaBridge to manage it here",
-    "omabridgeMissingDetail": "OmaBridge is not installed. Install it on its own or together with Omarchy T3 Code, then refresh.",
+    "omabridgeMissingDetail": "OmaBridge is not installed. Install it, then refresh.",
     "omabridgeOutdatedDetail": "The installed OmaBridge does not include `omabridge manage` yet. Update it and refresh.",
-    "omabridgePublishExternal": "Published by another program (for example an older Omarchy T3 Code).",
+    "omabridgePublishExternal": "Published by another program.",
     "omabridgeRelay": "Connection between networks",
     "omabridgeRelayPublic": "Public relays (n0) · reaches devices behind NAT or private IPs",
     "omabridgeRelayCustom": "Own relay",
@@ -619,7 +619,9 @@
     "inertiaReinstalled": "Inertia is back on",
     "inertiaReinstallFailed": "Could not reinstall inertia",
     "inertiaPaused": "Hyprland was updated: inertia comes back after the next login",
-    "inertiaAlert": "Inertia is not running"
+    "inertiaAlert": "Inertia is not running",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Show the OmaBridge page to link your devices. Off by default; it needs OmaBridge installed."
   },
   "es": {
     "tooltipAppearance": "Apariencia de las ayudas emergentes",
@@ -1040,7 +1042,7 @@
     "tmCores": "Gráfico de CPU por núcleo",
     "omabridge": "OmaBridge",
     "omabridgeTitle": "OmaBridge",
-    "omabridgeIntro": "Enlaces privados entre tus equipos con OmaBridge. Solo los equipos que apruebes pueden llegar a este. T3 Code y otros paneles gestionan el mismo OmaBridge.",
+    "omabridgeIntro": "Enlaces privados entre tus equipos con OmaBridge. Solo los equipos que apruebes pueden llegar a este.",
     "omabridgeRefresh": "Actualizar",
     "omabridgeChecking": "Comprobando OmaBridge…",
     "omabridgeThisDevice": "Este equipo",
@@ -1122,9 +1124,9 @@
     "omabridgeErrorInvalidResponse": "OmaBridge devolvió una respuesta inesperada.",
     "omabridgeErrorGeneric": "OmaBridge no pudo completar la solicitud.",
     "omabridgeInstall": "Instala o actualiza OmaBridge para gestionarlo aquí",
-    "omabridgeMissingDetail": "OmaBridge no está instalado. Instálalo por separado o junto con Omarchy T3 Code y pulsa Actualizar.",
+    "omabridgeMissingDetail": "OmaBridge no está instalado. Instálalo y pulsa Actualizar.",
     "omabridgeOutdatedDetail": "La versión instalada de OmaBridge aún no incluye `omabridge manage`. Actualízala y pulsa Actualizar.",
-    "omabridgePublishExternal": "Publicado por otro programa (por ejemplo, una versión anterior de Omarchy T3 Code).",
+    "omabridgePublishExternal": "Publicado por otro programa.",
     "omabridgeRelay": "Conexión entre redes",
     "omabridgeRelayPublic": "Relays públicos (n0) · llega a equipos detrás de NAT o con IP privada",
     "omabridgeRelayCustom": "Relay propio",
@@ -1241,7 +1243,9 @@
     "inertiaReinstalled": "La inercia volvió a funcionar",
     "inertiaReinstallFailed": "No se pudo reinstalar la inercia",
     "inertiaPaused": "Hyprland se actualizó: la inercia vuelve en el próximo inicio de sesión",
-    "inertiaAlert": "La inercia no está funcionando"
+    "inertiaAlert": "La inercia no está funcionando",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Muestra la página de OmaBridge para enlazar tus equipos. Desactivado por defecto; requiere OmaBridge instalado."
   },
   "pt": {
     "tooltipAppearance": "Aparência das dicas",
@@ -1361,7 +1365,9 @@
     "inertiaReinstalled": "A inércia voltou a funcionar",
     "inertiaReinstallFailed": "Não foi possível reinstalar a inércia",
     "inertiaPaused": "O Hyprland foi atualizado: a inércia volta no próximo login",
-    "inertiaAlert": "A inércia não está funcionando"
+    "inertiaAlert": "A inércia não está funcionando",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Mostra a página do OmaBridge para ligar os seus dispositivos. Desativado por padrão; requer o OmaBridge instalado."
   },
   "fr": {
     "tooltipAppearance": "Apparence des infobulles",
@@ -1481,7 +1487,9 @@
     "inertiaReinstalled": "L'inertie fonctionne de nouveau",
     "inertiaReinstallFailed": "Impossible de réinstaller l'inertie",
     "inertiaPaused": "Hyprland a été mis à jour : l'inertie revient à la prochaine connexion",
-    "inertiaAlert": "L'inertie ne fonctionne pas"
+    "inertiaAlert": "L'inertie ne fonctionne pas",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Affiche la page OmaBridge pour relier vos appareils. Désactivé par défaut ; OmaBridge doit être installé."
   },
   "de": {
     "tooltipAppearance": "Tooltip-Darstellung",
@@ -1601,7 +1609,9 @@
     "inertiaReinstalled": "Trägheit ist wieder aktiv",
     "inertiaReinstallFailed": "Trägheit konnte nicht neu installiert werden",
     "inertiaPaused": "Hyprland wurde aktualisiert: Trägheit kommt nach der nächsten Anmeldung zurück",
-    "inertiaAlert": "Trägheit läuft nicht"
+    "inertiaAlert": "Trägheit läuft nicht",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Zeigt die OmaBridge-Seite zum Verbinden deiner Geräte. Standardmäßig aus; OmaBridge muss installiert sein."
   },
   "it": {
     "tooltipAppearance": "Aspetto dei suggerimenti",
@@ -1721,7 +1731,9 @@
     "inertiaReinstalled": "L'inerzia funziona di nuovo",
     "inertiaReinstallFailed": "Impossibile reinstallare l'inerzia",
     "inertiaPaused": "Hyprland è stato aggiornato: l'inerzia torna al prossimo accesso",
-    "inertiaAlert": "L'inerzia non è attiva"
+    "inertiaAlert": "L'inerzia non è attiva",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Mostra la pagina di OmaBridge per collegare i tuoi dispositivi. Disattivato per impostazione predefinita; richiede OmaBridge installato."
   },
   "nl": {
     "tooltipAppearance": "Uiterlijk van tooltips",
@@ -1841,7 +1853,9 @@
     "inertiaReinstalled": "Traagheid werkt weer",
     "inertiaReinstallFailed": "Traagheid kon niet opnieuw worden geïnstalleerd",
     "inertiaPaused": "Hyprland is bijgewerkt: traagheid komt terug na de volgende aanmelding",
-    "inertiaAlert": "Traagheid draait niet"
+    "inertiaAlert": "Traagheid draait niet",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Toont de OmaBridge-pagina om je apparaten te koppelen. Standaard uit; OmaBridge moet geïnstalleerd zijn."
   },
   "pl": {
     "tooltipAppearance": "Wygląd podpowiedzi",
@@ -1961,7 +1975,9 @@
     "inertiaReinstalled": "Bezwładność znów działa",
     "inertiaReinstallFailed": "Nie udało się ponownie zainstalować bezwładności",
     "inertiaPaused": "Hyprland został zaktualizowany: bezwładność wróci po następnym zalogowaniu",
-    "inertiaAlert": "Bezwładność nie działa"
+    "inertiaAlert": "Bezwładność nie działa",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Pokazuje stronę OmaBridge do łączenia urządzeń. Domyślnie wyłączone; wymaga zainstalowanego OmaBridge."
   },
   "ru": {
     "tooltipAppearance": "Вид подсказок",
@@ -2081,7 +2097,9 @@
     "inertiaReinstalled": "Инерция снова работает",
     "inertiaReinstallFailed": "Не удалось переустановить инерцию",
     "inertiaPaused": "Hyprland обновлён: инерция вернётся после следующего входа",
-    "inertiaAlert": "Инерция не работает"
+    "inertiaAlert": "Инерция не работает",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Показывает страницу OmaBridge для связи ваших устройств. По умолчанию выключено; нужен установленный OmaBridge."
   },
   "ja": {
     "tooltipAppearance": "ツールチップの外観",
@@ -2201,7 +2219,9 @@
     "inertiaReinstalled": "慣性が再び有効になりました",
     "inertiaReinstallFailed": "慣性を再インストールできませんでした",
     "inertiaPaused": "Hyprlandが更新されました。次回ログイン後に慣性が戻ります",
-    "inertiaAlert": "慣性が動作していません"
+    "inertiaAlert": "慣性が動作していません",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "デバイスを接続する OmaBridge ページを表示します。既定ではオフで、OmaBridge のインストールが必要です。"
   },
   "ko": {
     "tooltipAppearance": "툴팁 모양",
@@ -2321,7 +2341,9 @@
     "inertiaReinstalled": "관성이 다시 작동합니다",
     "inertiaReinstallFailed": "관성을 다시 설치할 수 없습니다",
     "inertiaPaused": "Hyprland가 업데이트되었습니다. 다음 로그인 후 관성이 돌아옵니다",
-    "inertiaAlert": "관성이 작동하지 않습니다"
+    "inertiaAlert": "관성이 작동하지 않습니다",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "기기를 연결하는 OmaBridge 페이지를 표시합니다. 기본값은 꺼짐이며 OmaBridge가 설치되어 있어야 합니다."
   },
   "zh": {
     "tooltipAppearance": "提示框外观",
@@ -2441,7 +2463,9 @@
     "inertiaReinstalled": "惯性已恢复",
     "inertiaReinstallFailed": "无法重新安装惯性",
     "inertiaPaused": "Hyprland 已更新：下次登录后惯性会恢复",
-    "inertiaAlert": "惯性未运行"
+    "inertiaAlert": "惯性未运行",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "显示用于连接设备的 OmaBridge 页面。默认关闭；需要安装 OmaBridge。"
   },
   "ar": {
     "tooltipAppearance": "مظهر التلميحات",
@@ -2561,7 +2585,9 @@
     "inertiaReinstalled": "عاد القصور الذاتي للعمل",
     "inertiaReinstallFailed": "تعذّرت إعادة تثبيت القصور الذاتي",
     "inertiaPaused": "تم تحديث Hyprland: سيعود القصور الذاتي بعد تسجيل الدخول التالي",
-    "inertiaAlert": "القصور الذاتي لا يعمل"
+    "inertiaAlert": "القصور الذاتي لا يعمل",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "يعرض صفحة OmaBridge لربط أجهزتك. معطّل افتراضيًا؛ يتطلب تثبيت OmaBridge."
   },
   "tr": {
     "tooltipAppearance": "Araç ipucu görünümü",
@@ -2681,7 +2707,9 @@
     "inertiaReinstalled": "Atalet yeniden çalışıyor",
     "inertiaReinstallFailed": "Atalet yeniden yüklenemedi",
     "inertiaPaused": "Hyprland güncellendi: atalet bir sonraki oturum açışta geri gelir",
-    "inertiaAlert": "Atalet çalışmıyor"
+    "inertiaAlert": "Atalet çalışmıyor",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Cihazlarınızı bağlamak için OmaBridge sayfasını gösterir. Varsayılan olarak kapalı; OmaBridge kurulu olmalıdır."
   },
   "sv": {
     "tooltipAppearance": "Verktygstipsens utseende",
@@ -2801,7 +2829,9 @@
     "inertiaReinstalled": "Trögheten fungerar igen",
     "inertiaReinstallFailed": "Kunde inte installera om trögheten",
     "inertiaPaused": "Hyprland har uppdaterats: trögheten kommer tillbaka efter nästa inloggning",
-    "inertiaAlert": "Trögheten körs inte"
+    "inertiaAlert": "Trögheten körs inte",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Visar OmaBridge-sidan för att länka dina enheter. Av som standard; kräver att OmaBridge är installerat."
   },
   "da": {
     "tooltipAppearance": "Værktøjstippets udseende",
@@ -2921,7 +2951,9 @@
     "inertiaReinstalled": "Inerti virker igen",
     "inertiaReinstallFailed": "Kunne ikke geninstallere inerti",
     "inertiaPaused": "Hyprland er opdateret: inerti kommer tilbage efter næste login",
-    "inertiaAlert": "Inerti kører ikke"
+    "inertiaAlert": "Inerti kører ikke",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Viser OmaBridge-siden til at forbinde dine enheder. Slået fra som standard; kræver at OmaBridge er installeret."
   },
   "no": {
     "tooltipAppearance": "Verktøytipsutseende",
@@ -3041,7 +3073,9 @@
     "inertiaReinstalled": "Treghet virker igjen",
     "inertiaReinstallFailed": "Kunne ikke installere treghet på nytt",
     "inertiaPaused": "Hyprland er oppdatert: treghet kommer tilbake etter neste innlogging",
-    "inertiaAlert": "Treghet kjører ikke"
+    "inertiaAlert": "Treghet kjører ikke",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Viser OmaBridge-siden for å koble sammen enhetene dine. Av som standard; krever at OmaBridge er installert."
   },
   "fi": {
     "tooltipAppearance": "Työkaluvihjeen ulkoasu",
@@ -3161,7 +3195,9 @@
     "inertiaReinstalled": "Inertia toimii taas",
     "inertiaReinstallFailed": "Inertiaa ei voitu asentaa uudelleen",
     "inertiaPaused": "Hyprland päivitettiin: inertia palaa seuraavan kirjautumisen jälkeen",
-    "inertiaAlert": "Inertia ei ole käynnissä"
+    "inertiaAlert": "Inertia ei ole käynnissä",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Näyttää OmaBridge-sivun laitteiden yhdistämiseen. Oletuksena pois; vaatii OmaBridgen asennuksen."
   },
   "cs": {
     "tooltipAppearance": "Vzhled popisků",
@@ -3281,6 +3317,8 @@
     "inertiaReinstalled": "Setrvačnost opět funguje",
     "inertiaReinstallFailed": "Setrvačnost se nepodařilo přeinstalovat",
     "inertiaPaused": "Hyprland byl aktualizován: setrvačnost se vrátí po příštím přihlášení",
-    "inertiaAlert": "Setrvačnost neběží"
+    "inertiaAlert": "Setrvačnost neběží",
+    "omabridgeToggle": "OmaBridge",
+    "omabridgeToggleDetail": "Zobrazí stránku OmaBridge pro propojení vašich zařízení. Ve výchozím stavu vypnuto; vyžaduje nainstalovaný OmaBridge."
   }
 }

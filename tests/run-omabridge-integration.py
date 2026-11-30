@@ -12,10 +12,10 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parents[1]
-# A release without `manage` stays first in line, so the helper must fall back
-# to the copy Omarchy T3 Code bundles.
-OLD_BIN = ".local/bin"
-PLUGIN_BIN = ".config/omarchy/plugins/omarchy-t3-code/bin"
+# A release without `manage` comes first on PATH, so the helper must fall back
+# to the one in ~/.local/bin.
+OLD_BIN = "tools"
+NEW_BIN = ".local/bin"
 OLD_RELEASE = "#!/bin/sh\necho \"error: unrecognized subcommand 'manage'\" >&2\nexit 2\n"
 
 
@@ -32,8 +32,8 @@ def scenario(expect, install=True, mode="ready"):
             (home / OLD_BIN).mkdir(parents=True)
             (home / OLD_BIN / "omabridge").write_text(OLD_RELEASE)
             (home / OLD_BIN / "omabridge").chmod(0o755)
-            (home / PLUGIN_BIN).mkdir(parents=True)
-            shutil.copy2(repo / "tests/fixtures/fake-omabridge", home / PLUGIN_BIN / "omabridge")
+            (home / NEW_BIN).mkdir(parents=True)
+            shutil.copy2(repo / "tests/fixtures/fake-omabridge", home / NEW_BIN / "omabridge")
         state, log = root / "fake/state.json", root / "fake/requests.log"
         if mode != "ready":
             state.write_text(json.dumps({"mode": mode}))
@@ -46,7 +46,7 @@ def scenario(expect, install=True, mode="ready"):
         env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), XDG_STATE_HOME=str(root / "state"),
                    XDG_DATA_HOME=str(root / "data"), XDG_CACHE_HOME=str(root / "cache"), XDG_RUNTIME_DIR=str(root / "runtime"),
                    QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORMTHEME="basic", QT_QUICK_CONTROLS_STYLE="Basic",
-                   QML2_IMPORT_PATH=str(root), PATH="/usr/bin:/bin", FAKE_OMABRIDGE_STATE=str(state),
+                   QML2_IMPORT_PATH=str(root), PATH=f"{home / OLD_BIN}:/usr/bin:/bin", FAKE_OMABRIDGE_STATE=str(state),
                    FAKE_OMABRIDGE_LOG=str(log), OMABRIDGE_EXPECT=expect)
         result = subprocess.run(["quickshell", "-p", str(root / "desktop/shell.qml")], env=env, capture_output=True, text=True, timeout=60)
         output = result.stdout + result.stderr

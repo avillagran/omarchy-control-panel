@@ -2,26 +2,18 @@
 # Forwards one OmaBridge request to `omabridge manage`.
 #
 # OmaBridge owns validation, confirmation, secrets and the publishing unit;
-# this panel is one of several front ends (T3 Code, bar widgets) and depends
-# on none of them. The JSON request arrives on stdin and is passed through
+# this panel is one front end and depends on no other. The JSON request arrives on stdin and is passed through
 # unchanged (never on the command line); OmaBridge prints the new snapshot or
 # {"error":"<code>"} and exits 1. This helper adds two codes of its own:
 # omabridge_missing (no binary found) and omabridge_outdated (no installed
 # binary knows `manage` yet).
 set -uo pipefail
 
-config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 candidates=()
 if found=$(command -v omabridge 2>/dev/null); then
   candidates+=("$found")
 fi
 candidates+=("$HOME/.local/bin/omabridge")
-# Omarchy T3 Code bundles a pinned copy; use it when nothing else is installed.
-for id in omarchy-t3-code io.github.avillagran.omarchy-t3-code; do
-  for base in "$config_home" "$HOME/.config"; do
-    candidates+=("$base/omarchy/plugins/$id/bin/omabridge")
-  done
-done
 
 # Read the request once so it can be offered to an older and a newer binary.
 request=$(head -c 65537)

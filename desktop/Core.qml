@@ -92,16 +92,24 @@ Item {
     { title: t(uiLang, "displays"), page: 2, devOnly: false },
     { title: t(uiLang, "kblang"), page: 3, devOnly: false },
     { title: t(uiLang, "devices"), page: 4, devOnly: false },
-    { title: t(uiLang, "omabridge"), page: 9, devOnly: false },
+    { title: t(uiLang, "omabridge"), page: 9, devOnly: false, omabridge: true },
     { title: t(uiLang, "taskManager"), page: 8, devOnly: false },
     { title: t(uiLang, "networkDevices"), page: 5, devOnly: true },
     { title: t(uiLang, "backup"), page: 6, devOnly: true },
     { title: t(uiLang, "profiles"), page: 7, devOnly: false }
   ]
+  // Pages shown in the navigation: Dev mode pages and the opt-in OmaBridge page
+  // stay hidden until turned on in Profiles.
+  readonly property var visibleTabs: tabs.filter(function(tab) {
+    return (!tab.devOnly || devMode) && (!tab.omabridge || omabridgeOn)
+  })
   // Pages are numbered independently of their order in the navigation.
   readonly property int profilesPage: 7
   property int currentTab: 0
   property bool devMode: false
+  // OmaBridge is optional and off until turned on in Profiles; while off its
+  // page is hidden and never runs `omabridge`.
+  property bool omabridgeOn: false
   // Set once the bundled Task Manager has been offered (auto-installed), so
   // turning it off in the panel sticks.
   property bool taskManagerOffered: false
@@ -113,6 +121,13 @@ Item {
   function setDevMode(on) {
     root.devMode = on
     if (!on && (root.currentTab === 5 || root.currentTab === 6))
+      root.currentTab = root.profilesPage
+    root.savePrefs()
+  }
+
+  function setOmabridge(on) {
+    root.omabridgeOn = on
+    if (!on && root.currentTab === 9)
       root.currentTab = root.profilesPage
     root.savePrefs()
   }
@@ -2259,6 +2274,7 @@ Item {
       workspaceNumeralStyle = WorkspaceModel.normalizeNumeralStyle(d.workspaceNumeralStyle)
       missionControlEnabled = d.missionControlEnabled === true
       devMode = d.devMode === true
+      omabridgeOn = d.omabridgeOn === true
       taskManagerOffered = d.taskManagerOffered === true
       trackpadFeelConfigured = d.trackpadFeelConfigured === true
       saved.trackpadFeelConfigured = trackpadFeelConfigured
@@ -2345,6 +2361,7 @@ Item {
       workspaceNumeralStyle: workspaceNumeralStyle,
       missionControlEnabled: missionControlEnabled,
       devMode: devMode,
+      omabridgeOn: omabridgeOn,
       taskManagerOffered: taskManagerOffered,
       trackpadFeelConfigured: trackpadFeelConfigured,
       scrollFeelConfigured: scrollFeelConfigured,
@@ -3087,8 +3104,7 @@ Item {
       onMoveRequested: function(dx, dy) { if (dy !== 0) root.moveCursor(dy > 0) }
       onCloseRequested: root.close()
       onTabRequested: function(direction) {
-        var pages = root.tabs.filter(function(tab) { return !tab.devOnly || root.devMode })
-          .map(function(tab) { return tab.page })
+        var pages = root.visibleTabs.map(function(tab) { return tab.page })
         var at = Math.max(0, pages.indexOf(root.currentTab))
         root.currentTab = pages[(at + direction + pages.length) % pages.length]
       }
@@ -3132,7 +3148,7 @@ Item {
         spacing: Style.space(4)
 
         Repeater {
-          model: root.tabs.filter(function(tab) { return !tab.devOnly || root.devMode })
+          model: root.visibleTabs
 
           Button {
             required property var modelData
@@ -4246,10 +4262,10 @@ Item {
         core: root
       }
 
-      // ---------- OmaBridge (managed through Omarchy T3 Code) ----------
+      // ---------- OmaBridge (optional, off by default) ----------
       OmaBridgePage {
         Layout.fillWidth: true
-        visible: root.currentTab === 9
+        visible: root.omabridgeOn && root.currentTab === 9
         core: root
       }
 
@@ -4291,6 +4307,14 @@ Item {
             foreground: Color.urgent
             onClicked: root.setDevMode(!root.devMode)
           }
+        }
+
+        ToggleRow {
+          Layout.fillWidth: true
+          label: root.t(root.uiLang, "omabridgeToggle")
+          description: root.t(root.uiLang, "omabridgeToggleDetail")
+          checked: root.omabridgeOn
+          onClicked: root.setOmabridge(!root.omabridgeOn)
         }
 
         // Settings apply as they change; storing them in a profile is its

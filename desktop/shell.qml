@@ -23,7 +23,7 @@ ShellRoot {
     readonly property bool narrow: width < Math.max(720, theme.body * 34)
     property real fontScale: Style.fontScale
     property var navigationTabs: core.tabs.filter(function(tab) {
-      return !tab.devOnly || core.devMode
+      return (!tab.devOnly || core.devMode) && (!tab.omabridge || core.omabridgeOn)
     })
     implicitWidth: theme.windowWidth(win.screen ? win.screen.width : 1640)
     implicitHeight: theme.windowHeight(win.screen ? win.screen.height : 900, 620)

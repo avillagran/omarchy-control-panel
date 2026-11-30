@@ -70,12 +70,18 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
 - **QuickView (development)**: native Control Panel overview with live window cards and workspace activation, available from Dev mode.
 - **Keyboard & Language**: physical layout, system language
 - **Task Manager**: [omarchy-task-manager](https://github.com/avillagran/omarchy-task-manager) pauses memory-hungry apps before the desktop freezes. It stays its own plugin and repo. Control Panel > Task Manager shows Omi, live CPU/RAM and the activity graph; its switch adds it through `omarchy plugin add` the first time you turn it on, and enables or disables it with `omarchy plugin enable|disable` after that.
-- **OmaBridge**: private links between your devices ([details](#omabridge))
+- **OmaBridge (optional, off by default)**: private links between your devices ([details](#omabridge))
 - **Night light**, and more
 
 ## Development: unified tooltips
 
 [Omarchy PR #15694](https://github.com/omacom/omarchy/pull/15694) adds shared themed hints and optional interactive cards. This Control Panel integration adds live appearance settings at the end of Windows, translated into all 19 UI languages.
+
+## What's new in 1.0.7
+
+- **OmaBridge is now optional and off by default**: its page appears only
+  after turning on **OmaBridge** in Profiles, and the panel no longer looks
+  for the copy bundled with the discontinued Omarchy T3 Code.
 
 ## What's new in 1.0.6
 
@@ -157,6 +163,10 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
 
 ## OmaBridge
 
+OmaBridge is optional and off by default: its page stays hidden, and the panel
+never runs `omabridge`, until you turn on **OmaBridge** in Profiles. Turning it
+off hides the page again.
+
 The OmaBridge page manages private links between your devices: this device's
 identity, publishing it (off by default; T3 Code and/or SSH), one-use
 invitations with an optional QR code, pairing from an invitation file,
@@ -187,12 +197,11 @@ default), your own relay (for example one hosted with `omabridge relay`) or
 direct connections only. Devices that already connect to this one must pair
 again after the relay changes.
 
-OmaBridge is independent of this panel and of Omarchy T3 Code: each is just a
-front end. The page talks only to `omabridge manage` through
+OmaBridge is independent of this panel, which is just a front end. The page talks only to `omabridge manage` through
 `bin/omabridge-client`, one JSON request on stdin per action, so validation,
 secrets and the single `omabridge-serve.service` unit stay in OmaBridge. The
-helper uses `omabridge` from `PATH`, `~/.local/bin` or the copy bundled with
-Omarchy T3 Code, skipping releases that predate `manage`. Every change of trust
+helper uses `omabridge` from `PATH` or `~/.local/bin`, skipping releases that
+predate `manage`. Every change of trust
 asks for confirmation first. An invitation's path and QR are shown once and
 forgotten when their dialog closes or the page is left; *Delete invitation
 file* removes the file. Nothing from OmaBridge is logged or saved in the
