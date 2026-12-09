@@ -65,7 +65,7 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
   - 3-finger swipe to switch workspaces, into empty ones too or only between busy ones
 - **Animations**: system animations, workspace transition, flat pointer acceleration, speed/sensitivity
 - **Windows**: inner/outer gaps, font size, Omarchy's square single-window and no-gaps toggles, animations and workspace distribution (on Omarchy 4.6 and later, Omarchy's own per-monitor workspaces are left in charge)
-- **Displays**: layout, resolution/refresh/orientation/scale, a color per monitor, and square/rounded/circle/none workspace indicators in the bar. Profiles remember a separate layout for each physical monitor combination using EDID identity rather than connector names.
+- **Displays**: layout, resolution/refresh/orientation/scale (with effective logical resolution readout and an opt-in **Intermediate scales** toggle that unlocks 125%, 150%, 175%, etc. on any panel via `debug:disable_scale_checks`), a color per monitor, and square/rounded/circle/none workspace indicators in the bar. Profiles remember a separate layout for each physical monitor combination using EDID identity rather than connector names.
 - **Devices**: keyboard backlight, APFS (macOS disks): mount and unmount through udisks (`udisksctl`, polkit asks when needed). The driver, [linux-apfs-rw-dkms](https://aur.archlinux.org/packages/linux-apfs-rw-dkms), comes from the AUR; the panel only links to it.
 - **QuickView (development)**: native Control Panel overview with live window cards and workspace activation, available from Dev mode.
 - **Keyboard & Language**: physical layout, system language

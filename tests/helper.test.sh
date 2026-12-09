@@ -42,9 +42,27 @@ if [[ ${1:-} == -j && ${2:-} == monitors ]]; then
   exit 0
 fi
 
+if [[ ${1:-} == getoption && ${2:-} == debug:disable_scale_checks ]]; then
+  if [[ -f ${TEST_DISABLE_SCALE_CHECKS:-} ]]; then
+    printf 'bool: true\nset: true\n'
+  else
+    printf 'bool: false\nset: false\n'
+  fi
+  exit 0
+fi
+
 if [[ ${1:-} == eval ]]; then
   expression=${2:-}
   printf '%s\n' "$expression" >>"$TEST_CALLS"
+
+  if [[ $expression == *"disable_scale_checks = true"* ]]; then
+    touch "$TEST_DISABLE_SCALE_CHECKS"
+    exit 0
+  fi
+  if [[ $expression == *"disable_scale_checks = false"* ]]; then
+    rm -f "$TEST_DISABLE_SCALE_CHECKS"
+    exit 0
+  fi
 
   if [[ -f $TEST_FAIL_NEXT_EVAL ]]; then
     rm -f "$TEST_FAIL_NEXT_EVAL"
@@ -136,6 +154,7 @@ export TEST_SYSTEMD_CALLS="$fixture_dir/systemd-calls"
 export TEST_FAIL_NEXT_EVAL="$fixture_dir/fail-next-eval"
 export TEST_FAIL_EVAL_AT="$fixture_dir/fail-eval-at"
 export TEST_IGNORE_EVALS="$fixture_dir/ignore-evals"
+export TEST_DISABLE_SCALE_CHECKS="$fixture_dir/disable-scale-checks"
 export DISPLAY_MANAGER_SETTLE_SECONDS=0
 helper="$project_dir/bin/display-manager"
 
@@ -273,5 +292,51 @@ $helper preview "$mirror_config" >/dev/null
 $helper state | jq -e '.[0].mirror == "DP-1"' >/dev/null
 $helper revert >/dev/null
 $helper state | jq -e '.[0].mirror == ""' >/dev/null
+
+# Intermediate scales (--allow-intermediate): Retina 3456x2234 accepts 1.5
+# without clamping to 2, enables debug:disable_scale_checks BEFORE hl.monitor,
+# detects small scale steps (1.2 -> 1.25), and persists the config line above
+# "-- Display layout". Turning back to --strict-scales snaps 1.5 -> 2 and drops
+# the config line.
+cat >"$TEST_MONITORS" <<'JSON'
+[
+  {"name":"eDP-1","description":"Apple","make":"Apple","model":"Panel","serial":"1","disabled":false,"focused":true,"width":3456,"height":2234,"refreshRate":120,"x":0,"y":0,"scale":2,"transform":0,"mirrorOf":"none","availableModes":["3456x2234@120.00Hz"]},
+  {"name":"DP-1","description":"Desk","make":"Dell","model":"U2723QE","serial":"2","disabled":false,"focused":false,"width":2560,"height":1440,"refreshRate":60,"x":1728,"y":0,"scale":1.25,"transform":0,"mirrorOf":"none","availableModes":["2560x1440@60.00Hz"]}
+]
+JSON
+retina_state=$($helper state)
+retina_150=$(jq -c '[.[0] + {scale:1.5}, .[1] + {x:2304}]' <<<"$retina_state")
+: >"$TEST_CALLS"
+$helper apply --allow-intermediate "$retina_150" >/dev/null
+$helper state | jq -e '.[0].scale == 1.5 and .[1].x == 2304' >/dev/null \
+  || { echo "expected intermediate scale 1.5 to be applied without clamping" >&2; exit 1; }
+cfg_line=$(grep -n 'disable_scale_checks = true' "$TEST_CALLS" | head -n1 | cut -d: -f1)
+mon_line=$(grep -n 'hl\.monitor' "$TEST_CALLS" | head -n1 | cut -d: -f1)
+[[ -n $cfg_line && -n $mon_line && $cfg_line -lt $mon_line ]] \
+  || { echo "disable_scale_checks = true must precede hl.monitor calls" >&2; exit 1; }
+lua_file="$XDG_CONFIG_HOME/hypr/control-panel.lua"
+lua_cfg=$(grep -n 'disable_scale_checks = true' "$lua_file" | head -n1 | cut -d: -f1)
+lua_disp=$(grep -n '^-- Display layout$' "$lua_file" | head -n1 | cut -d: -f1)
+[[ -n $lua_cfg && -n $lua_disp && $lua_cfg -lt $lua_disp ]] \
+  || { echo "disable_scale_checks = true must precede -- Display layout in control-panel.lua" >&2; exit 1; }
+
+# Small step (1.2 -> 1.25, delta 0.05) must still be detected as a change.
+retina_120=$(jq -c '[.[0] + {scale:1.2}, .[1] + {x:2880}]' <<<"$retina_state")
+$helper apply --allow-intermediate "$retina_120" >/dev/null
+retina_125=$(jq -c '[.[0] + {scale:1.25}, .[1] + {x:2765}]' <<<"$retina_state")
+$helper apply --allow-intermediate "$retina_125" >/dev/null
+$helper state | jq -e '.[0].scale == 1.25 and .[1].x == 2765' >/dev/null \
+  || { echo "expected 1.2 -> 1.25 scale step to be applied" >&2; exit 1; }
+
+# Strict mode disables scale checks, snaps 1.5 back to 2, and cleans Lua.
+strict_back=$(jq -c '[.[0] + {scale:2}, .[1] + {x:1728}]' <<<"$retina_state")
+: >"$TEST_CALLS"
+$helper apply --strict-scales "$strict_back" >/dev/null
+grep -q 'disable_scale_checks = false' "$TEST_CALLS" \
+  || { echo "expected --strict-scales to disable scale check override" >&2; exit 1; }
+if grep -q 'disable_scale_checks' "$lua_file"; then
+  echo "expected --strict-scales to remove disable_scale_checks from control-panel.lua" >&2
+  exit 1
+fi
 
 echo "display-manager helper tests passed"

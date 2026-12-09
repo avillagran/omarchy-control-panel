@@ -109,7 +109,10 @@
     "inertiaReinstalled": "Inertia is back on",
     "inertiaReinstallFailed": "Could not reinstall inertia",
     "inertiaPaused": "Hyprland was updated: inertia comes back after the next login",
-    "inertiaAlert": "Inertia is not running"
+    "inertiaAlert": "Inertia is not running",
+    "intermediateScales": "Intermediate scales",
+    "intermediateScalesHint": "Unlock 125%, 150%, 175% and other intermediate scales on any display (disables Hyprland's scale check). Non-exact scales can look slightly softer.",
+    "scaleExact": "exact"
   },
   "es": {
     "tooltipAppearance": "Apariencia de las ayudas emergentes",
@@ -221,7 +224,10 @@
     "inertiaReinstalled": "La inercia volvió a funcionar",
     "inertiaReinstallFailed": "No se pudo reinstalar la inercia",
     "inertiaPaused": "Hyprland se actualizó: la inercia vuelve en el próximo inicio de sesión",
-    "inertiaAlert": "La inercia no está funcionando"
+    "inertiaAlert": "La inercia no está funcionando",
+    "intermediateScales": "Escalas intermedias",
+    "intermediateScalesHint": "Desbloquea 125%, 150%, 175% y otras escalas intermedias en cualquier pantalla (desactiva la verificación de escala de Hyprland). Las escalas no exactas pueden verse levemente más suaves.",
+    "scaleExact": "exacta"
   },
   "pt": {
     "tooltipAppearance": "Aparência das dicas",
@@ -286,7 +292,10 @@
     "inertiaReinstalled": "A inércia voltou a funcionar",
     "inertiaReinstallFailed": "Não foi possível reinstalar a inércia",
     "inertiaPaused": "O Hyprland foi atualizado: a inércia volta no próximo login",
-    "inertiaAlert": "A inércia não está funcionando"
+    "inertiaAlert": "A inércia não está funcionando",
+    "intermediateScales": "Escalas intermediárias",
+    "intermediateScalesHint": "Libera 125%, 150%, 175% e outras escalas intermediárias em qualquer tela (desativa a verificação de escala do Hyprland). Escalas não exatas podem parecer um pouco mais suaves.",
+    "scaleExact": "exata"
   },
   "fr": {
     "tooltipAppearance": "Apparence des infobulles",
@@ -351,7 +360,10 @@
     "inertiaReinstalled": "L'inertie fonctionne de nouveau",
     "inertiaReinstallFailed": "Impossible de réinstaller l'inertie",
     "inertiaPaused": "Hyprland a été mis à jour : l'inertie revient à la prochaine connexion",
-    "inertiaAlert": "L'inertie ne fonctionne pas"
+    "inertiaAlert": "L'inertie ne fonctionne pas",
+    "intermediateScales": "Échelles intermédiaires",
+    "intermediateScalesHint": "Débloque 125 %, 150 %, 175 % et d'autres échelles intermédiaires sur tout écran (désactive la vérification d'échelle d'Hyprland). Les échelles non exactes peuvent paraître légèrement plus douces.",
+    "scaleExact": "exacte"
   },
   "de": {
     "tooltipAppearance": "Tooltip-Darstellung",
@@ -416,7 +428,10 @@
     "inertiaReinstalled": "Trägheit ist wieder aktiv",
     "inertiaReinstallFailed": "Trägheit konnte nicht neu installiert werden",
     "inertiaPaused": "Hyprland wurde aktualisiert: Trägheit kommt nach der nächsten Anmeldung zurück",
-    "inertiaAlert": "Trägheit läuft nicht"
+    "inertiaAlert": "Trägheit läuft nicht",
+    "intermediateScales": "Zwischenskalierungen",
+    "intermediateScalesHint": "Schaltet 125 %, 150 %, 175 % und weitere Zwischenskalierungen für jedes Display frei (deaktiviert Hyprlands Skalierungsprüfung). Nicht-exakte Skalierungen können etwas weicher wirken.",
+    "scaleExact": "exakt"
   },
   "it": {
     "tooltipAppearance": "Aspetto dei suggerimenti",
@@ -481,7 +496,10 @@
     "inertiaReinstalled": "L'inerzia funziona di nuovo",
     "inertiaReinstallFailed": "Impossibile reinstallare l'inerzia",
     "inertiaPaused": "Hyprland è stato aggiornato: l'inerzia torna al prossimo accesso",
-    "inertiaAlert": "L'inerzia non è attiva"
+    "inertiaAlert": "L'inerzia non è attiva",
+    "intermediateScales": "Scale intermedie",
+    "intermediateScalesHint": "Sblocca 125%, 150%, 175% e altre scale intermedie su qualsiasi schermo (disattiva il controllo scala di Hyprland). Le scale non esatte possono apparire leggermente più morbide.",
+    "scaleExact": "esatta"
   },
   "nl": {
     "tooltipAppearance": "Uiterlijk van tooltips",
@@ -546,7 +564,10 @@
     "inertiaReinstalled": "Traagheid werkt weer",
     "inertiaReinstallFailed": "Traagheid kon niet opnieuw worden geïnstalleerd",
     "inertiaPaused": "Hyprland is bijgewerkt: traagheid komt terug na de volgende aanmelding",
-    "inertiaAlert": "Traagheid draait niet"
+    "inertiaAlert": "Traagheid draait niet",
+    "intermediateScales": "Tussenliggende schalen",
+    "intermediateScalesHint": "Ontgrendelt 125%, 150%, 175% en andere tussenliggende schalen op elk scherm (schakelt de schaalcontrole van Hyprland uit). Niet-exacte schalen kunnen iets zachter ogen.",
+    "scaleExact": "exact"
   },
   "pl": {
     "tooltipAppearance": "Wygląd podpowiedzi",
@@ -611,7 +632,10 @@
     "inertiaReinstalled": "Bezwładność znów działa",
     "inertiaReinstallFailed": "Nie udało się ponownie zainstalować bezwładności",
     "inertiaPaused": "Hyprland został zaktualizowany: bezwładność wróci po następnym zalogowaniu",
-    "inertiaAlert": "Bezwładność nie działa"
+    "inertiaAlert": "Bezwładność nie działa",
+    "intermediateScales": "Skale pośrednie",
+    "intermediateScalesHint": "Odblokowuje 125%, 150%, 175% i inne skale pośrednie na każdym ekranie (wyłącza sprawdzanie skali w Hyprland). Niecałkowite skale mogą wyglądać nieco miękcej.",
+    "scaleExact": "dokładna"
   },
   "ru": {
     "tooltipAppearance": "Вид подсказок",
@@ -676,7 +700,10 @@
     "inertiaReinstalled": "Инерция снова работает",
     "inertiaReinstallFailed": "Не удалось переустановить инерцию",
     "inertiaPaused": "Hyprland обновлён: инерция вернётся после следующего входа",
-    "inertiaAlert": "Инерция не работает"
+    "inertiaAlert": "Инерция не работает",
+    "intermediateScales": "Промежуточные масштабы",
+    "intermediateScalesHint": "Открывает 125%, 150%, 175% и другие промежуточные масштабы на любом экране (отключает проверку масштаба Hyprland). Неточные масштабы могут выглядеть чуть мягче.",
+    "scaleExact": "точный"
   },
   "ja": {
     "tooltipAppearance": "ツールチップの外観",
@@ -741,7 +768,10 @@
     "inertiaReinstalled": "慣性が再び有効になりました",
     "inertiaReinstallFailed": "慣性を再インストールできませんでした",
     "inertiaPaused": "Hyprlandが更新されました。次回ログイン後に慣性が戻ります",
-    "inertiaAlert": "慣性が動作していません"
+    "inertiaAlert": "慣性が動作していません",
+    "intermediateScales": "中間スケール",
+    "intermediateScalesHint": "どのディスプレイでも 125%、150%、175% などの中間スケールを有効にします（Hyprland のスケール検証を無効化）。非整数倍ではわずかに柔らかくなる場合があります。",
+    "scaleExact": "正確"
   },
   "ko": {
     "tooltipAppearance": "툴팁 모양",
@@ -806,7 +836,10 @@
     "inertiaReinstalled": "관성이 다시 작동합니다",
     "inertiaReinstallFailed": "관성을 다시 설치할 수 없습니다",
     "inertiaPaused": "Hyprland가 업데이트되었습니다. 다음 로그인 후 관성이 돌아옵니다",
-    "inertiaAlert": "관성이 작동하지 않습니다"
+    "inertiaAlert": "관성이 작동하지 않습니다",
+    "intermediateScales": "중간 배율",
+    "intermediateScalesHint": "모든 디스플레이에서 125%, 150%, 175% 등 중간 배율을 사용합니다(Hyprland 배율 검사 비활성화). 비정수 배율은 약간 부드럽게 보일 수 있습니다.",
+    "scaleExact": "정확함"
   },
   "zh": {
     "tooltipAppearance": "提示框外观",
@@ -871,7 +904,10 @@
     "inertiaReinstalled": "惯性已恢复",
     "inertiaReinstallFailed": "无法重新安装惯性",
     "inertiaPaused": "Hyprland 已更新：下次登录后惯性会恢复",
-    "inertiaAlert": "惯性未运行"
+    "inertiaAlert": "惯性未运行",
+    "intermediateScales": "中间缩放比例",
+    "intermediateScalesHint": "在任意显示器上解锁 125%、150%、175% 等中间缩放（关闭 Hyprland 的缩放校验）。非整数倍缩放可能会略微柔和。",
+    "scaleExact": "精确"
   },
   "ar": {
     "tooltipAppearance": "مظهر التلميحات",
@@ -936,7 +972,10 @@
     "inertiaReinstalled": "عاد القصور الذاتي للعمل",
     "inertiaReinstallFailed": "تعذّرت إعادة تثبيت القصور الذاتي",
     "inertiaPaused": "تم تحديث Hyprland: سيعود القصور الذاتي بعد تسجيل الدخول التالي",
-    "inertiaAlert": "القصور الذاتي لا يعمل"
+    "inertiaAlert": "القصور الذاتي لا يعمل",
+    "intermediateScales": "مقاييس متوسطة",
+    "intermediateScalesHint": "يفتح 125% و150% و175% ومقاييس متوسطة أخرى على أي شاشة (يعطل فحص المقياس في Hyprland). قد تبدو المقاييس غير الدقيقة أكثر نعومة قليلاً.",
+    "scaleExact": "دقيق"
   },
   "tr": {
     "tooltipAppearance": "Araç ipucu görünümü",
@@ -1001,7 +1040,10 @@
     "inertiaReinstalled": "Atalet yeniden çalışıyor",
     "inertiaReinstallFailed": "Atalet yeniden yüklenemedi",
     "inertiaPaused": "Hyprland güncellendi: atalet bir sonraki oturum açışta geri gelir",
-    "inertiaAlert": "Atalet çalışmıyor"
+    "inertiaAlert": "Atalet çalışmıyor",
+    "intermediateScales": "Ara ölçekler",
+    "intermediateScalesHint": "Herhangi bir ekranda %125, %150, %175 ve diğer ara ölçekleri açar (Hyprland ölçek denetimini kapatır). Tam olmayan ölçekler biraz daha yumuşak görünebilir.",
+    "scaleExact": "tam"
   },
   "sv": {
     "tooltipAppearance": "Verktygstipsens utseende",
@@ -1066,7 +1108,10 @@
     "inertiaReinstalled": "Trögheten fungerar igen",
     "inertiaReinstallFailed": "Kunde inte installera om trögheten",
     "inertiaPaused": "Hyprland har uppdaterats: trögheten kommer tillbaka efter nästa inloggning",
-    "inertiaAlert": "Trögheten körs inte"
+    "inertiaAlert": "Trögheten körs inte",
+    "intermediateScales": "Mellanliggande skalor",
+    "intermediateScalesHint": "Låser upp 125 %, 150 %, 175 % och andra mellanskalor på alla skärmar (stänger av Hyprlands skalkontroll). Icke-exakta skalor kan se något mjukare ut.",
+    "scaleExact": "exakt"
   },
   "da": {
     "tooltipAppearance": "Værktøjstippets udseende",
@@ -1131,7 +1176,10 @@
     "inertiaReinstalled": "Inerti virker igen",
     "inertiaReinstallFailed": "Kunne ikke geninstallere inerti",
     "inertiaPaused": "Hyprland er opdateret: inerti kommer tilbage efter næste login",
-    "inertiaAlert": "Inerti kører ikke"
+    "inertiaAlert": "Inerti kører ikke",
+    "intermediateScales": "Mellemliggende skalaer",
+    "intermediateScalesHint": "Låser op for 125 %, 150 %, 175 % og andre mellemskalaer på alle skærme (slår Hyprlands skalakontrol fra). Ikke-eksakte skalaer kan se en smule blødere ud.",
+    "scaleExact": "eksakt"
   },
   "no": {
     "tooltipAppearance": "Verktøytipsutseende",
@@ -1196,7 +1244,10 @@
     "inertiaReinstalled": "Treghet virker igjen",
     "inertiaReinstallFailed": "Kunne ikke installere treghet på nytt",
     "inertiaPaused": "Hyprland er oppdatert: treghet kommer tilbake etter neste innlogging",
-    "inertiaAlert": "Treghet kjører ikke"
+    "inertiaAlert": "Treghet kjører ikke",
+    "intermediateScales": "Mellomliggende skalaer",
+    "intermediateScalesHint": "Låser opp 125 %, 150 %, 175 % og andre mellomskalaer på alle skjermer (slår av Hyprlands skalasjekk). Ikke-eksakte skalaer kan se litt mykere ut.",
+    "scaleExact": "eksakt"
   },
   "fi": {
     "tooltipAppearance": "Työkaluvihjeen ulkoasu",
@@ -1261,7 +1312,10 @@
     "inertiaReinstalled": "Inertia toimii taas",
     "inertiaReinstallFailed": "Inertiaa ei voitu asentaa uudelleen",
     "inertiaPaused": "Hyprland päivitettiin: inertia palaa seuraavan kirjautumisen jälkeen",
-    "inertiaAlert": "Inertia ei ole käynnissä"
+    "inertiaAlert": "Inertia ei ole käynnissä",
+    "intermediateScales": "Väliskaalaukset",
+    "intermediateScalesHint": "Avaa 125 %, 150 %, 175 % ja muut väliskaalaukset kaikilla näytöillä (poistaa Hyprlandin skaalaustarkistuksen käytöstä). Epätarkat skaalat voivat näyttää hieman pehmeämmiltä.",
+    "scaleExact": "tarkka"
   },
   "cs": {
     "tooltipAppearance": "Vzhled popisků",
@@ -1326,6 +1380,9 @@
     "inertiaReinstalled": "Setrvačnost opět funguje",
     "inertiaReinstallFailed": "Setrvačnost se nepodařilo přeinstalovat",
     "inertiaPaused": "Hyprland byl aktualizován: setrvačnost se vrátí po příštím přihlášení",
-    "inertiaAlert": "Setrvačnost neběží"
+    "inertiaAlert": "Setrvačnost neběží",
+    "intermediateScales": "Mezilehlá měřítka",
+    "intermediateScalesHint": "Odemkne 125 %, 150 %, 175 % a další mezilehlá měřítka na každém displeji (vypne kontrolu měřítka v Hyprlandu). Nepřesná měřítka mohou působit mírně měkčeji.",
+    "scaleExact": "přesné"
   }
 }

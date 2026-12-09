@@ -344,6 +344,9 @@ Item {
   property string displayRefreshMessage: ""
   // Identify-all mode: show a numbered overlay on every physical monitor.
   property bool identifyAllDisplays: false
+  // Allow non-exact intermediate scales (125%, 150%, 175%, …) via Hyprland's
+  // debug:disable_scale_checks option. Off by default.
+  property bool intermediateScales: false
   // True while a display tile is being dragged. Suppresses the physical
   // identify overlay during the drag so Quickshell does not create/destroy
   // Wayland PanelWindows mid-gesture (which segfaults in QWaylandWindow::setGeometry).
@@ -552,9 +555,34 @@ Item {
     displays = copy
   }
 
+  function displayScaleFlag() {
+    return root.intermediateScales ? "--allow-intermediate" : "--strict-scales"
+  }
+
+  function setIntermediateScales(on) {
+    on = !!on
+    if (root.intermediateScales === on) return
+    root.intermediateScales = on
+    root.saved.intermediateScales = on
+    root.hyprSet("debug", "disable_scale_checks", on ? "true" : "false")
+    root.savePrefs()
+    root.writeLua()
+    if (!on && DisplayModel.hasNonExactScale(root.displays)) {
+      root.displays = DisplayModel.snapToExactScales(root.displays)
+      root.displayApplyInstant()
+    }
+  }
+
   function displaySetResolution(value) {
     if (!displaySelected) return
-    displayUpdate("mode", DisplayModel.nearestMode(displaySelected.modes, value, DisplayModel.refresh(displaySelected.mode)))
+    var copy = DisplayModel.clone(displays)
+    var newMode = DisplayModel.nearestMode(displaySelected.modes, value, DisplayModel.refresh(displaySelected.mode))
+    copy[displaySelectedIndex].mode = newMode
+    if (!root.intermediateScales) {
+      copy[displaySelectedIndex].scale = DisplayModel.nearestScale(newMode, copy[displaySelectedIndex].scale, false)
+    }
+    copy = DisplayModel.reflowAroundSelected(copy, displaySelectedIndex)
+    displays = copy
   }
 
   function displaySetRefresh(value) {
@@ -574,7 +602,7 @@ Item {
     if (!displayValidLayout || displayApplying || displayAwaitingConfirmation) return
     displayApplying = true
     displayStatusMessage = "Applying preview…"
-    displayApplyProc.command = [displayHelperPath, "preview", JSON.stringify(DisplayModel.clone(displays))]
+    displayApplyProc.command = [displayHelperPath, "preview", root.displayScaleFlag(), JSON.stringify(DisplayModel.clone(displays))]
     displayApplyProc.running = true
   }
 
@@ -589,7 +617,7 @@ Item {
     // revert it). displayApplyPending clears itself via applySettleTimer.
     root.displayApplyPending = true
     applySettleTimer.restart()
-    displayInstantProc.command = [displayHelperPath, "apply", JSON.stringify(DisplayModel.clone(displays))]
+    displayInstantProc.command = [displayHelperPath, "apply", root.displayScaleFlag(), JSON.stringify(DisplayModel.clone(displays))]
     displayInstantProc.running = true
   }
 
@@ -903,6 +931,7 @@ Item {
     inertiaMouse: false,
     singleMonitorWorkspaces: 10,
     multiMonitorWorkspaces: 5,
+    intermediateScales: false,
     displays: []
   })
 
@@ -972,6 +1001,13 @@ Item {
     var gi = saved.gapsIn >= 0 ? saved.gapsIn : 5
     var go = saved.gapsOut >= 0 ? saved.gapsOut : 10
     L.push("hl.config({ general = { gaps_in = " + gi + ", gaps_out = " + go + " } })")
+
+    // Enable Hyprland's scale check override BEFORE hl.monitor rules when the
+    // user opted into intermediate scales (125%, 150%, 175%, …), so reloads and
+    // logins honour non-exact scales on panels like Apple Retina.
+    if (saved.intermediateScales) {
+      L.push("hl.config({ debug = { disable_scale_checks = true } })")
+    }
 
     // display-manager persists the applied arrangement in this generated file.
     // Every other setting also rewrites the file, so retain the same exact
@@ -1994,6 +2030,11 @@ Item {
       if (saved.mirror !== undefined && String(saved.mirror || "") !== String(d.mirror || "")) { d.mirror = saved.mirror || ""; changed = true }
     }
     if (!changed) return
+    if (!root.intermediateScales && DisplayModel.hasNonExactScale(copy)) {
+      root.intermediateScales = true
+      root.saved.intermediateScales = true
+      root.hyprSet("debug", "disable_scale_checks", "true")
+    }
     root.displays = copy
     root.saved.displays = DisplayModel.clone(copy)
     root.displayApplyInstant()
@@ -2275,6 +2316,8 @@ Item {
       missionControlEnabled = d.missionControlEnabled === true
       devMode = d.devMode === true
       omabridgeOn = d.omabridgeOn === true
+      intermediateScales = d.intermediateScales === true
+      saved.intermediateScales = intermediateScales
       taskManagerOffered = d.taskManagerOffered === true
       trackpadFeelConfigured = d.trackpadFeelConfigured === true
       saved.trackpadFeelConfigured = trackpadFeelConfigured
@@ -2362,6 +2405,7 @@ Item {
       missionControlEnabled: missionControlEnabled,
       devMode: devMode,
       omabridgeOn: omabridgeOn,
+      intermediateScales: intermediateScales,
       taskManagerOffered: taskManagerOffered,
       trackpadFeelConfigured: trackpadFeelConfigured,
       scrollFeelConfigured: scrollFeelConfigured,
@@ -2838,6 +2882,10 @@ Item {
                 if (sv.transform !== undefined && Number(sv.transform) !== Number(live.transform)) { live.transform = Number(sv.transform); replannedChanged = true }
               }
               if (replannedChanged) {
+                if (!root.intermediateScales && DisplayModel.hasNonExactScale(replanned)) {
+                  root.intermediateScales = true
+                  root.saved.intermediateScales = true
+                }
                 root.displays = replanned
                 root.saved.displays = DisplayModel.clone(replanned)
                 // Mark the new topology as already known BEFORE applying, so the
@@ -4624,7 +4672,11 @@ Item {
 
               Text {
                 anchors.centerIn: parent
-                text: (index + 1) + "  " + modelData.name + (modelData.mirror ? "\nMirrors " + modelData.mirror : "")
+                textFormat: Text.PlainText
+                text: (index + 1) + "  " + modelData.name + "\n"
+                  + (modelData.mirror
+                     ? root.t(root.uiLang, "duplicate") + " " + modelData.mirror
+                     : logical.width + "×" + logical.height)
                 color: root.fg
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
@@ -4850,19 +4902,19 @@ Item {
           }
         }
 
-        // Free scale slider (50%–400%). Hyprland accepts fractional scales, so
-        // the user can dial in the exact text size per display instead of
-        // picking from a fixed list.
+        // Scale presets + effective logical resolution (and optional
+        // intermediate scales via Hyprland's debug:disable_scale_checks).
         Column {
           visible: root.displaySelected !== null
           width: parent.width
-          spacing: Style.space(4)
+          spacing: Style.space(6)
 
           Row {
             width: parent.width
             spacing: Style.space(8)
             Text {
               id: scaleLabel
+              textFormat: Text.PlainText
               text: root.t(root.uiLang, "scale")
               color: Qt.darker(root.fg, 1.4)
               font.family: root.fontFamily
@@ -4874,7 +4926,13 @@ Item {
             Text {
               width: parent.width - scaleLabel.width - parent.spacing
               horizontalAlignment: Text.AlignRight
-              text: Math.round((root.displaySelected ? Number(root.displaySelected.scale) : 1) * 100) + "%"
+              textFormat: Text.PlainText
+              text: {
+                if (!root.displaySelected) return "100%"
+                var pct = Math.round(Number(root.displaySelected.scale || 1) * 100) + "%"
+                var sz = DisplayModel.logicalSize(root.displaySelected)
+                return sz.width > 0 && sz.height > 0 ? pct + " · " + sz.width + "×" + sz.height : pct
+              }
               color: root.fg
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
@@ -4883,19 +4941,25 @@ Item {
             }
           }
 
-          // Scale as discrete buttons read straight from the monitor's accepted
-          // scales (computed from its resolution by DisplayModel.validScales),
-          // not a free slider. Hyprland only honours scales that divide the
-          // mode's resolution, so offering exactly those avoids invalid picks.
+          // Scale buttons from DisplayModel.validScales. Without intermediate
+          // scales, only exact integer-divisor scales are offered; enabling
+          // intermediate scales unlocks 125%, 150%, 175%, etc. on any panel.
           Flow {
             width: parent.width
             spacing: Style.space(6)
             Repeater {
-              model: root.displaySelected ? DisplayModel.validScales(root.displaySelected.mode) : []
+              model: root.displaySelected ? DisplayModel.validScales(root.displaySelected.mode, root.intermediateScales) : []
               delegate: Button {
                 required property var modelData
                 text: Math.round(modelData * 100) + "%"
-                selected: root.displaySelected && Math.abs(Number(root.displaySelected.scale) - modelData) < 0.001
+                tooltipText: {
+                  if (!root.displaySelected) return ""
+                  var sz = DisplayModel.logicalSizeForScale(root.displaySelected.mode, modelData, root.displaySelected.transform)
+                  if (!sz.width || !sz.height) return ""
+                  var exact = DisplayModel.isExactScale(root.displaySelected.mode, modelData)
+                  return sz.width + "×" + sz.height + (exact ? " · " + root.t(root.uiLang, "scaleExact") : "")
+                }
+                selected: root.displaySelected && Math.abs(Number(root.displaySelected.scale) - modelData) < 0.005
                 foreground: root.fg; fontFamily: root.fontFamily; bordered: true
                 enabled: !root.displayAwaitingConfirmation
                 onClicked: {
@@ -4905,6 +4969,20 @@ Item {
                 }
               }
             }
+          }
+
+          ToggleRow {
+            separator: false
+            topPadding: Style.space(6)
+            bottomPadding: Style.space(4)
+            label: root.t(root.uiLang, "intermediateScales")
+            description: root.t(root.uiLang, "intermediateScalesHint")
+            checked: root.intermediateScales
+            enabled: !root.displayAwaitingConfirmation
+            foreground: root.fg
+            accent: Color.accent
+            fontFamily: root.fontFamily
+            onClicked: root.setIntermediateScales(!root.intermediateScales)
           }
         }
 

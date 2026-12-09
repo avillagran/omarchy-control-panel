@@ -46,6 +46,8 @@ LEGACY_ROLES = {
 FILE_LIMIT = 262144
 DISPLAY_MARKER = "-- Display layout"
 WORKSPACE_MARKER = "-- Workspace distribution by monitor topology"
+SCALE_CHECKS_LINE = "hl.config({ debug = { disable_scale_checks = true } })"
+SCALE_CHECKS_PREFIX = "hl.config({ debug = { disable_scale_checks ="
 
 
 def load_json(path):
@@ -299,14 +301,16 @@ def workspace_lines(plan):
             for rule in plan]
 
 
-def rewrite_lua(text, displays, plan):
+def rewrite_lua(text, displays, plan, intermediate_scales=None):
     """Replace the generated display/workspace sections, keep everything else."""
     kept = []
     insert_at = None
     for line in text.splitlines():
         stripped = line.strip()
+        is_scale_check = stripped.startswith(SCALE_CHECKS_PREFIX)
         if (stripped in (DISPLAY_MARKER, WORKSPACE_MARKER)
-                or stripped.startswith("hl.monitor(") or stripped.startswith("hl.workspace_rule(")):
+                or stripped.startswith("hl.monitor(") or stripped.startswith("hl.workspace_rule(")
+                or (intermediate_scales is not None and is_scale_check)):
             if insert_at is None:
                 insert_at = len(kept)
             continue
@@ -315,6 +319,8 @@ def rewrite_lua(text, displays, plan):
         insert_at = next((i for i, line in enumerate(kept)
                           if line.startswith('hl.unbind("SUPER + SHIFT + up")')), len(kept))
     block = []
+    if intermediate_scales is True:
+        block.append(SCALE_CHECKS_LINE)
     monitors = monitor_lines(displays)
     if monitors:
         block += [DISPLAY_MARKER] + monitors
@@ -394,15 +400,22 @@ def sync(startup, paths, display_manager):
     last_topology = (read_text(paths["topology"]) or "").strip()
     restore = not startup or topology != last_topology
 
+    prefs = load_json(paths["prefs"])
+    intermediate_scales = bool(prefs.get("intermediateScales")) if prefs else None
+
     saved = active_display_map(load_json(paths["profiles"]), connected) if restore else {}
     wanted = place_unsaved(merge_layout(current, active_names, saved), saved) if restore else connected
     if comparable(wanted) != comparable(connected):
-        subprocess.run([str(display_manager), "apply", json.dumps(wanted, separators=(",", ":"))],
-                       text=True, capture_output=True, timeout=45, check=True)
+        cmd = [str(display_manager), "apply"]
+        if intermediate_scales is True:
+            cmd.append("--allow-intermediate")
+        elif intermediate_scales is False:
+            cmd.append("--strict-scales")
+        cmd.append(json.dumps(wanted, separators=(",", ":")))
+        subprocess.run(cmd, text=True, capture_output=True, timeout=45, check=True)
         report["layoutChanged"] = True
         current, active_names, connected = physical_state(display_manager)
 
-    prefs = load_json(paths["prefs"])
     omarchy = omarchy_workspaces(paths["omarchy"])
     # With Omarchy's blocks the plan is empty, which also drops the rules an
     # older version of the panel wrote.
@@ -411,7 +424,7 @@ def sync(startup, paths, display_manager):
 
     lua_text = read_text(paths["lua"])
     if lua_text is not None:
-        updated = rewrite_lua(lua_text, connected, plan)
+        updated = rewrite_lua(lua_text, connected, plan, intermediate_scales=intermediate_scales)
         if updated != lua_text:
             atomic_write(paths["lua"], updated)
             report["luaChanged"] = True

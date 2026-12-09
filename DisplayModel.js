@@ -73,30 +73,78 @@ function resolutionOptions(modes) {
   })
 }
 
-function validScales(mode) {
+var EXACT_SCALE_CANDIDATES = [0.5, 0.6, 2 / 3, 0.75, 0.8, 0.9, 1, 1.1, 1.2, 1.25, 4 / 3, 1.5, 1.6, 1.75, 1.8, 2, 2.25, 2.5, 3, 3.5, 4]
+var INTERMEDIATE_SCALE_PRESETS = [0.5, 0.75, 1, 1.25, 4 / 3, 1.5, 1.6, 1.75, 2, 2.25, 2.5, 3]
+
+function isExactScale(mode, scale) {
+  var p = modeParts(mode)
+  var s = Number(scale)
+  if (!p || !isFinite(s) || s <= 0) return false
+  return Math.abs(p.width / s - Math.round(p.width / s)) < 0.0001
+    && Math.abs(p.height / s - Math.round(p.height / s)) < 0.0001
+}
+
+function validScales(mode, allowIntermediate) {
   var p = modeParts(mode)
   if (!p) return [1]
   // Common integer, Windows-style, and fractional Wayland scales, spanning
-  // 50%–400%. Filter out values that would create fractional logical pixels
-  // for the chosen mode — Hyprland silently quantizes anything else.
-  var candidates = [0.5, 0.6, 2 / 3, 0.75, 0.8, 0.9, 1, 1.1, 1.2, 1.25, 4 / 3, 1.5, 1.6, 1.75, 1.8, 2, 2.25, 2.5, 3, 3.5, 4]
-  return candidates.filter(function(scale) {
-    return Math.abs(p.width / scale - Math.round(p.width / scale)) < 0.0001
-      && Math.abs(p.height / scale - Math.round(p.height / scale)) < 0.0001
+  // 50%–400%. Without Hyprland's debug:disable_scale_checks override, filter
+  // out values that would create fractional logical pixels — Hyprland silently
+  // quantizes anything else.
+  var exact = EXACT_SCALE_CANDIDATES.filter(function(scale) {
+    return isExactScale(mode, scale)
   })
+  if (!allowIntermediate) return exact.length ? exact : [1]
+  var merged = exact.slice()
+  INTERMEDIATE_SCALE_PRESETS.forEach(function(scale) {
+    var exists = merged.some(function(v) { return Math.abs(v - scale) < 0.001 })
+    if (!exists) merged.push(scale)
+  })
+  merged.sort(function(a, b) { return a - b })
+  return merged
 }
 
-// Nearest Hyprland-accepted scale to an arbitrary slider value. Hyprland
-// quantizes scale to modes that yield integer logical sizes, so a free slider
-// must snap to the closest valid value or the apply step gets a mismatch.
-function nearestScale(mode, wantedScale) {
-  var scales = validScales(mode)
+// Nearest accepted scale to an arbitrary value. On an exact tie, prefer the
+// higher (more readable) scale so high-DPI panels snap up toward 200% rather
+// than down to microscopic 100%.
+function nearestScale(mode, wantedScale, allowIntermediate) {
+  var scales = validScales(mode, allowIntermediate)
   var target = Number(wantedScale), best = scales[0], distance = Infinity
   scales.forEach(function(scale) {
     var delta = Math.abs(scale - target)
-    if (delta < distance) { best = scale; distance = delta }
+    if (delta <= distance + 1e-9) { best = scale; distance = delta }
   })
   return best
+}
+
+function logicalSizeForScale(mode, scale, transform) {
+  var p = modeParts(mode)
+  var s = Number(scale) || 1
+  if (!p || !isFinite(s) || s <= 0) return { width: 0, height: 0 }
+  var rotated = Number(transform || 0) % 2 === 1
+  return {
+    width: Math.round((rotated ? p.height : p.width) / s),
+    height: Math.round((rotated ? p.width : p.height) / s)
+  }
+}
+
+function hasNonExactScale(displays) {
+  return (displays || []).some(function(d) {
+    return d && !d.disabled && !d.mirror && !isExactScale(d.mode, d.scale)
+  })
+}
+
+function snapToExactScales(displays) {
+  var copy = clone(displays)
+  for (var i = 0; i < copy.length; i++) {
+    var d = copy[i]
+    if (!d || d.disabled || d.mirror) continue
+    if (!isExactScale(d.mode, d.scale)) {
+      d.scale = nearestScale(d.mode, d.scale, false)
+      copy = reflowAroundSelected(copy, i)
+    }
+  }
+  return copy
 }
 
 // Close horizontal gaps between active displays. After a scale change the

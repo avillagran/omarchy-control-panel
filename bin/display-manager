@@ -62,11 +62,47 @@ topology() {
   state | jq -r '[.[].fingerprint] | sort | join("::")'
 }
 
-# Clamp every requested scale to the nearest value Hyprland can honour for that
-# mode (integer logical width and height). Hyprland warns "failed to find a
-# clear divisor" and refuses arbitrary scales, so we auto-correct instead of
-# ever sending one it will reject. Runs over the whole config before applying.
+# Explicit CLI override for intermediate scales ("allow", "strict", or empty
+# for auto-detection from preferences / Hyprland).
+scale_checks_mode=""
+
+scale_checks_disabled() {
+  case "$scale_checks_mode" in
+    allow) return 0 ;;
+    strict) return 1 ;;
+  esac
+  case "${DISPLAY_ALLOW_INTERMEDIATE_SCALES:-}" in
+    1|true|yes) return 0 ;;
+    0|false|no) return 1 ;;
+  esac
+  local prefs_file="${OMARCHY_CONTROL_PANEL_PREFS:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/control-panel-prefs.json}"
+  if [[ -f "$prefs_file" && ! -L "$prefs_file" ]]; then
+    if jq -e '.intermediateScales == true' "$prefs_file" >/dev/null 2>&1; then
+      return 0
+    fi
+  fi
+  if hyprctl getoption debug:disable_scale_checks 2>/dev/null | grep -Eq '^(bool: true|int: 1)$'; then
+    return 0
+  fi
+  return 1
+}
+
+# Clamp every requested scale to a safe value before applying. When
+# debug:disable_scale_checks is off, snap to the nearest integer-divisor scale
+# Hyprland honours so it never warns "failed to find a clear divisor". When
+# intermediate scales are enabled, keep any scale in [0.5, 4] intact.
 sanitize_scales() {
+  local allow_intermediate=${1:-0}
+  if [[ $allow_intermediate == 1 ]]; then
+    jq -c '
+      map(. as $d
+        | if ($d.disabled == true) then $d
+          else
+            (($d.scale // 1) | tonumber) as $s
+            | $d | .scale = (if $s < 0.5 then 0.5 elif $s > 4 then 4 else $s end)
+          end)'
+    return 0
+  fi
   jq -c '
     def dims: (.mode // "") | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@(?<r>[0-9.]+)");
     def candidates: [0.5, 0.6, (2/3), 0.75, 0.8, 0.9, 1, 1.1, 1.2, 1.25, (4/3), 1.5, 1.6, 1.75, 1.8, 2, 2.25, 2.5, 3, 3.5, 4];
@@ -76,7 +112,7 @@ sanitize_scales() {
         | select((($h / .) - (($h / .) | round) | fabs) < 0.0001) ];
     def nearest($scales; $target):
       reduce $scales[] as $s ({best: $scales[0], dist: (($scales[0] - $target) | fabs)};
-        if (($s - $target) | fabs) < .dist then {best: $s, dist: (($s - $target) | fabs)} else . end) | .best;
+        if (($s - $target) | fabs) <= (.dist + 1e-9) then {best: $s, dist: (($s - $target) | fabs)} else . end) | .best;
     map(. as $d
       | if ($d.disabled == true) then $d
         else
@@ -216,10 +252,14 @@ apply_rows() {
 }
 
 apply_config() {
-  local config=$1 expression
+  local config=$1 expression allow_intermediate=0
   validate_config "$config"
-  # Auto-correct scales to the nearest value Hyprland honours before applying.
-  config=$(sanitize_scales <<<"$config")
+  if scale_checks_disabled; then
+    allow_intermediate=1
+  fi
+  # Auto-correct scales before applying (integer divisors unless intermediate
+  # scales are enabled via debug:disable_scale_checks).
+  config=$(sanitize_scales "$allow_intermediate" <<<"$config")
 
   # Only touch outputs whose effective config actually changed. Re-applying a
   # monitor rule (even an identical one) reconfigures that output, which can
@@ -248,14 +288,14 @@ apply_config() {
                     $wm.w != $gm.w or $wm.h != $gm.h
                     or (($wm.r | tonumber) - ($gm.r | tonumber) | fabs) > 0.25
                     or $got.x != $want.x or $got.y != $want.y
-                    or (($got.scale - $want.scale) | fabs) > 0.06
+                    or (($got.scale - $want.scale) | fabs) > 0.015
                     or $got.transform != $want.transform
                     or $got.mirror != ($want.mirror // "")))
             then
             {
               want: ($want + { __priority: (
                 if ($want.disabled != true and (
-                     (($got.scale - $want.scale) | fabs) > 0.06
+                     (($got.scale - $want.scale) | fabs) > 0.015
                      or $wm.w != $gm.w or $wm.h != $gm.h
                      or (($wm.r | tonumber) - ($gm.r | tonumber) | fabs) > 0.25))
                 then 1 else 0 end
@@ -268,6 +308,14 @@ apply_config() {
     | sort_by(.priority)
     | map(.want)')
   [[ -n $changed && $changed != "[]" ]] || { printf '{"ok":true,"unchanged":true}\n'; return 0; }
+
+  # Sync Hyprland's scale check flag BEFORE issuing any hl.monitor rule so an
+  # intermediate scale is never silently quantized by Hyprland.
+  if [[ $allow_intermediate == 1 ]]; then
+    hyprctl eval 'hl.config({ debug = { disable_scale_checks = true } })' >/dev/null 2>&1 || true
+  elif [[ $scale_checks_mode == strict ]]; then
+    hyprctl eval 'hl.config({ debug = { disable_scale_checks = false } })' >/dev/null 2>&1 || true
+  fi
 
   local scaled_names_json scaled_count
   scaled_names_json=$(jq -c '[.[] | select(.__priority == 1) | .name]' <<<"$changed")
@@ -303,9 +351,10 @@ apply_config() {
   # mode. Give the compositor a moment to modeset, then verify the result so a
   # failed resolution change is never presented (or saved) as successful.
   sleep "${DISPLAY_MANAGER_SETTLE_SECONDS:-0.75}"
-  local live mismatch
+  local live mismatch scale_tol=0.06
+  [[ $allow_intermediate == 1 ]] && scale_tol=0.02
   live=$(state)
-  if ! mismatch=$(jq -rn --argjson requested "$config" --argjson live "$live" '
+  if ! mismatch=$(jq -rn --argjson requested "$config" --argjson live "$live" --argjson scale_tol "$scale_tol" '
     def dimensions:
       (.mode // "") | capture("^(?<width>[0-9]+)x(?<height>[0-9]+)@(?<refresh>[0-9.]+)");
     first(
@@ -325,9 +374,9 @@ apply_config() {
               $got.height != ($mode.height | tonumber) or
               (($got.refresh - ($mode.refresh | tonumber)) | fabs) > 0.25 or
               # Hyprland quantizes fractional scales to the nearest integer
-              # logical size, so allow a small drift between the requested and
-              # reported scale (the UI re-reads the real value afterwards).
-              (($got.scale - $want.scale) | fabs) > 0.06 or
+              # logical size (or 1/120 grid with disable_scale_checks), so allow
+              # a small drift between the requested and reported scale.
+              (($got.scale - $want.scale) | fabs) > $scale_tol or
               $got.transform != $want.transform or
               $got.mirror != $wanted_mirror or
               (($wanted_mirror == "") and ($got.x != $want.x or $got.y != $want.y))
@@ -340,7 +389,7 @@ apply_config() {
   fi
   # Persist the desired layout first so a later reapplySaved() (the panel replays
   # this file) keeps the new arrangement instead of reverting it.
-  persist_layout
+  persist_layout "$allow_intermediate"
   # A monitor that should be enabled but is still reported disabled is not a
   # hard failure: Hyprland sometimes needs a full reload to power a previously
   # disabled output back on. The Lua file already reflects the enabled state, so
@@ -361,6 +410,7 @@ apply_config() {
 # we are rewriting is removed first (so a file without the "-- Display layout"
 # marker, or with stale duplicate rules, is corrected rather than appended to).
 persist_layout() {
+  local allow_intermediate=${1:-0}
   local lua="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/control-panel.lua"
   [[ -f "$lua" ]] || return 0
   local tmp names
@@ -368,12 +418,16 @@ persist_layout() {
   # Names of outputs present in the applied config.
   names=$(printf '%s\n' "$config" | jq -r '.[].name')
   # Keep every line that is NOT an hl.monitor rule for one of those outputs, and
-  # drop a stray "-- Display layout" marker (it will be re-emitted below).
+  # drop any stray "-- Display layout" or disable_scale_checks line (re-emitted below).
   local pat
   pat=$(printf '%s\n' "$names" | sed 's/[][\\.*^$/]/\\&/g' | paste -sd'|' -)
   grep -vE "^hl\.monitor\(\{ output = \"($pat)\"" "$lua" 2>/dev/null \
-    | grep -v '^-- Display layout$' >"$tmp" || true
+    | grep -v '^-- Display layout$' \
+    | grep -v '^hl\.config({ debug = { disable_scale_checks = ' >"$tmp" || true
   {
+    if [[ $allow_intermediate == 1 ]]; then
+      echo "hl.config({ debug = { disable_scale_checks = true } })"
+    fi
     echo "-- Display layout"
     printf '%s\n' "$config" | jq -c '.[]' | while IFS= read -r d; do
       local name mode x y scale transform mirror
@@ -430,16 +484,45 @@ rollback_after() {
   rollback
 }
 
+parse_scale_flag() {
+  scale_checks_mode=""
+  if [[ ${1:-} == "--allow-intermediate" ]]; then
+    scale_checks_mode="allow"
+    return 0
+  elif [[ ${1:-} == "--strict-scales" ]]; then
+    scale_checks_mode="strict"
+    return 0
+  fi
+  return 1
+}
+
+snapshot_needs_intermediate() {
+  jq -e '
+    def dims: (.mode // "") | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@(?<r>[0-9.]+)");
+    any(.[];
+      .disabled != true and ((.mirror // "") == "") and
+      ((. | dims) as $m | $m != null and (
+        ((($m.w | tonumber) / (.scale // 1)) - ((($m.w | tonumber) / (.scale // 1)) | round) | fabs) >= 0.0001
+        or ((($m.h | tonumber) / (.scale // 1)) - ((($m.h | tonumber) / (.scale // 1)) | round) | fabs) >= 0.0001
+      ))
+    )' <<<"$1" >/dev/null 2>&1
+}
+
 restore_pending() {
   if [[ -f $pending_file ]]; then
-    local snapshot
+    local snapshot saved_mode=$scale_checks_mode
     snapshot=$(<"$pending_file")
+    if snapshot_needs_intermediate "$snapshot"; then
+      scale_checks_mode="allow"
+    fi
     apply_config "$snapshot"
+    scale_checks_mode=$saved_mode
     rm -f "$pending_file"
   fi
 }
 
 preview() {
+  if parse_scale_flag "${1:-}"; then shift; fi
   local config=${1:-} snapshot_tmp apply_error schedule_error
   [[ -n $config ]] || die "preview requires a JSON configuration"
   # Log every preview request so we can inspect the exact config the panel sent
@@ -449,17 +532,27 @@ preview() {
   state >"$snapshot_tmp"
   mv "$snapshot_tmp" "$pending_file"
   if ! apply_error=$(apply_config "$config" 2>&1); then
-    if ! (apply_config "$(<"$pending_file")") >/dev/null 2>&1; then
+    local saved_mode=$scale_checks_mode snapshot
+    snapshot=$(<"$pending_file")
+    if snapshot_needs_intermediate "$snapshot"; then scale_checks_mode="allow"; fi
+    if ! (apply_config "$snapshot") >/dev/null 2>&1; then
+      scale_checks_mode=$saved_mode
       die "Preview failed and the previous layout could not be restored; the recovery snapshot remains at $pending_file"
     fi
+    scale_checks_mode=$saved_mode
     rm -f "$pending_file"
     printf '%s\n' "$apply_error" >&2
     return 1
   fi
   if ! schedule_error=$(schedule_rollback 2>&1); then
-    if ! (apply_config "$(<"$pending_file")") >/dev/null 2>&1; then
+    local saved_mode=$scale_checks_mode snapshot
+    snapshot=$(<"$pending_file")
+    if snapshot_needs_intermediate "$snapshot"; then scale_checks_mode="allow"; fi
+    if ! (apply_config "$snapshot") >/dev/null 2>&1; then
+      scale_checks_mode=$saved_mode
       die "Automatic rollback could not be scheduled and the previous layout could not be restored; the recovery snapshot remains at $pending_file"
     fi
+    scale_checks_mode=$saved_mode
     rm -f "$pending_file"
     die "Could not schedule automatic rollback: $schedule_error"
   fi
@@ -495,6 +588,7 @@ pending() {
 # only get in the way. Resolution/orientation still go through preview, which
 # arms the automatic rollback.
 apply() {
+  if parse_scale_flag "${1:-}"; then shift; fi
   local config=${1:-}
   if [[ -z $config && -n ${DM_ARG_FILE:-} ]]; then config=$(cat "$DM_ARG_FILE"); fi
   if [[ -z $config && ! -t 0 ]]; then config=$(cat); fi
@@ -506,12 +600,12 @@ apply() {
 case ${1:-help} in
   state) state ;;
   topology) topology ;;
-  apply) apply "${2:-}" ;;
-  preview) preview "${2:-}" ;;
+  apply) shift; apply "$@" ;;
+  preview) shift; preview "$@" ;;
   confirm) confirm ;;
   revert) revert ;;
   rollback) rollback ;;
   rollback-after) rollback_after "${2:-}" "${3:-}" ;;
   pending) pending ;;
-  *) printf 'Usage: %s {state|apply JSON|preview JSON|confirm|revert|rollback|pending}\n' "$0" ;;
+  *) printf 'Usage: %s {state|apply [--allow-intermediate|--strict-scales] JSON|preview [--allow-intermediate|--strict-scales] JSON|confirm|revert|rollback|pending}\n' "$0" ;;
 esac

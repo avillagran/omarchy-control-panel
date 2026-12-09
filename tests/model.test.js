@@ -172,4 +172,48 @@ var sG = { name: "A", mode: "1920x1080@60", scale: 1, transform: 0, x: 0, y: 0, 
 var sH = { name: "B", mode: "1920x1080@60", scale: 1, transform: 0, x: 1920, y: 0, disabled: false }
 var sz4 = context.sanitizeDisplays([sG, sH])
 assert.strictEqual(JSON.stringify(sz4), JSON.stringify([sG, sH]), "a clean extended layout is untouched")
+
+// Intermediate scales (debug:disable_scale_checks): Retina 3456x2234 only has
+// [0.5, 2/3, 1, 2] as exact integer-divisor scales, but unlocks 125/150/175/...
+// when allowIntermediate is enabled.
+assert.strictEqual(context.isExactScale("3456x2234@120", 2), true)
+assert.strictEqual(context.isExactScale("3456x2234@120", 1.5), false)
+assert.strictEqual(context.isExactScale("2560x1440@75", 1.25), true)
+assert.strictEqual(context.isExactScale("2560x1440@75", 1.5), false)
+assert.deepStrictEqual(Array.from(context.validScales("3456x2234@120", false)), [0.5, 2 / 3, 1, 2])
+var retinaInter = Array.from(context.validScales("3456x2234@120", true))
+assert.ok(retinaInter.indexOf(1.25) >= 0, "125% unlocked on Retina")
+assert.ok(retinaInter.indexOf(1.5) >= 0, "150% unlocked on Retina")
+assert.ok(retinaInter.indexOf(1.6) >= 0, "160% unlocked on Retina")
+assert.ok(retinaInter.indexOf(1.75) >= 0, "175% unlocked on Retina")
+assert.ok(retinaInter.indexOf(2.25) >= 0, "225% unlocked on Retina")
+assert.ok(retinaInter.indexOf(2.5) >= 0, "250% unlocked on Retina")
+assert.ok(retinaInter.indexOf(3) >= 0, "300% unlocked on Retina")
+for (var ri = 1; ri < retinaInter.length; ri++) {
+  assert.ok(retinaInter[ri] > retinaInter[ri - 1] + 0.0005, "intermediate scale list is strictly sorted without duplicates")
+}
+assert.strictEqual(context.nearestScale("3456x2234@120", 1.5, false), 2, "tie snaps up to 200% on Retina")
+assert.strictEqual(context.nearestScale("3456x2234@120", 1.5, true), 1.5, "keeps 150% when intermediate scales enabled")
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.logicalSizeForScale("3456x2234@120", 1.5, 0))), { width: 2304, height: 1489 })
+assert.deepStrictEqual(JSON.parse(JSON.stringify(context.logicalSizeForScale("3456x2234@120", 1.5, 1))), { width: 1489, height: 2304 })
+assert.strictEqual(context.hasNonExactScale([
+  { name: "eDP-1", mode: "3456x2234@120", scale: 1.5, transform: 0, x: 3648, y: 4, disabled: false },
+  { name: "HDMI-A-1", mode: "2560x1440@75", scale: 1.25, transform: 0, x: 5952, y: -59, disabled: false }
+]), true)
+var snappedExact = context.snapToExactScales([
+  { name: "eDP-1", mode: "3456x2234@120", scale: 1.5, transform: 0, x: 3648, y: 4, disabled: false },
+  { name: "HDMI-A-1", mode: "2560x1440@75", scale: 1.25, transform: 0, x: 5952, y: -59, disabled: false }
+])
+assert.strictEqual(snappedExact[0].scale, 2, "Retina snaps back to 2x when intermediate scales are turned off")
+assert.strictEqual(snappedExact[1].scale, 1.25, "exact external scale is untouched")
+assert.strictEqual(snappedExact[1].x, 3648 + 1728, "adjacent display reflows flush after snap")
+assert.strictEqual(context.hasNonExactScale(snappedExact), false)
+
+// Keep root and desktop copies of DisplayModel.js identical.
+assert.strictEqual(
+  fs.readFileSync(path.join(__dirname, "../DisplayModel.js"), "utf8"),
+  fs.readFileSync(path.join(__dirname, "../desktop/DisplayModel.js"), "utf8"),
+  "DisplayModel.js and desktop/DisplayModel.js must stay in sync"
+)
+
 console.log("DisplayModel tests passed")
