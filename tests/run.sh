@@ -23,6 +23,7 @@ bash "$project_dir/tests/superr-startup.test.sh"
 bash "$project_dir/tests/scroll-feel-startup.test.sh"
 bash "$project_dir/tests/inertia-plugin.test.sh"
 bash "$project_dir/tests/inertia-watch.test.sh"
+bash "$project_dir/tests/apple-hdr-fix.test.sh"
 node "$project_dir/tests/dev-mode.test.js"
 node "$project_dir/tests/task-manager-bundle.test.js"
 node "$project_dir/tests/apfs-udisks.test.js"
@@ -35,7 +36,7 @@ node "$project_dir/tests/mission-control-and-indicators.test.js"
 python3 -m unittest "$project_dir/tests/test_workspace_widget_register.py" "$project_dir/tests/test_display_hotplug_sync.py" "$project_dir/tests/test_swipe_workspace_targets.py"
 python3 -m unittest discover -s "$project_dir/tests" -p 'test_backup*.py' -v
 python3 "$project_dir/tests/test_display_isolation.py"
-bash -n "$project_dir/bin/omabridge-client" "$project_dir/bin/apply-device-rules" "$project_dir/bin/display-manager" "$project_dir/bin/apply-superw-bind" "$project_dir/bin/apply-superr-bind" "$project_dir/bin/inertia-plugin" "$project_dir/bin/inertia-watch" "$project_dir/tests/inertia-plugin.test.sh" "$project_dir/tests/inertia-watch.test.sh" "$project_dir/tests/run.sh" "$project_dir/tests/helper.test.sh" "$project_dir/tests/superw-startup.test.sh" "$project_dir/tests/superr-startup.test.sh"
+bash -n "$project_dir/bin/omabridge-client" "$project_dir/bin/apply-device-rules" "$project_dir/bin/display-manager" "$project_dir/bin/apply-superw-bind" "$project_dir/bin/apply-superr-bind" "$project_dir/bin/inertia-plugin" "$project_dir/bin/inertia-watch" "$project_dir/scripts/apple-hdr-fix.sh" "$project_dir/tests/inertia-plugin.test.sh" "$project_dir/tests/inertia-watch.test.sh" "$project_dir/tests/apple-hdr-fix.test.sh" "$project_dir/tests/run.sh" "$project_dir/tests/helper.test.sh" "$project_dir/tests/superw-startup.test.sh" "$project_dir/tests/superr-startup.test.sh"
 if command -v omarchy >/dev/null 2>&1; then
   omarchy plugin validate "$project_dir"
 fi

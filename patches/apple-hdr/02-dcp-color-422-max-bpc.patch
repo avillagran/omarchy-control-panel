@@ -1,0 +1,23 @@
+diff --git a/drivers/gpu/drm/apple/dcp-color.h b/drivers/gpu/drm/apple/dcp-color.h
+--- a/drivers/gpu/drm/apple/dcp-color.h
++++ b/drivers/gpu/drm/apple/dcp-color.h
+@@ -314,7 +314,18 @@
+ 			if (allow_unsafe && hdr && mode->sdr_unsafe_max_bpp &&
+ 			    dcp_color_wire_bpp(fmt, e->depth) > mode->sdr_unsafe_max_bpp)
+ 				continue;
+-			if (e->depth > max_bpc)
++			/*
++			 * HDMI/DP YCbCr 4:2:2 carries 12 bpc in 24 wire bpp
++			 * (the same link budget as 8 bpc RGB), and DCP only
++			 * lists 4:2:2 elements at depth 12.  Allow 4:2:2 when
++			 * its wire bpp fits within the requested max_bpc RGB
++			 * budget so compositors setting max_bpc=10 for HDR do
++			 * not reject 12-bit 4:2:2 PQ on bandwidth-limited
++			 * HDMI 2.0 timings.
++			 */
++			if (e->depth > max_bpc &&
++			    !(dcp_color_format_is_ycbcr422(fmt) &&
++			      dcp_color_wire_bpp(fmt, e->depth) <= max_bpc * 3))
+ 				continue;
+ 			if (!dcp_color_eotf_matches(e->eotf, req))
+ 				continue;

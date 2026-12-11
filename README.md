@@ -36,6 +36,25 @@ Update:
 omarchy plugin update io.github.avillagran.omarchy-control-panel --yes
 ```
 
+### Apple Silicon HDR fix (`dev` one-liner)
+
+On Apple Silicon Macs running `linux-aurora` (such as `7.3.0.aurora11`), external HDMI HDR needs two small `appledrm` fixes until they ship in a newer `linux-aurora` release: binding `AppleDCPPS190` as an HDR10 static metadata service ([aurora-silicon/linux#3777](https://github.com/aurora-silicon/linux/pull/3777)) and admitting 12-bit YCbCr 4:2:2 when compositors set `max bpc = 10` ([aurora-silicon/linux#5721](https://github.com/aurora-silicon/linux/pull/5721)).
+
+Install Control Panel (`dev`) and build the matching out-of-tree `appledrm.ko` override (verifies 100% `__ksymtab_*` exported symbol parity against the stock module, keeps the stock module untouched, backs up the stock initramfs with a Limine fallback entry, and skips any patch already present upstream):
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/dev/scripts/apple-hdr-fix.sh)
+```
+
+Check status (no sudo) or undo the kernel override cleanly:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/dev/scripts/apple-hdr-fix.sh) --status
+bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/dev/scripts/apple-hdr-fix.sh) --uninstall
+```
+
+Control Panel never runs `sudo` itself; when an Apple Silicon machine needs the kernel override, the Displays tab shows this same one-liner with a **Copy one-liner** button.
+
 ## Remove
 
 ```bash

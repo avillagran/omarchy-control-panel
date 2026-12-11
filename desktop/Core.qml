@@ -235,6 +235,10 @@ Item {
   property string defaultTerm: ""
   property string pluginDir: Qt.resolvedUrl(".").toString().replace("file://", "")
   readonly property string binDir: Quickshell.shellDir + "/../bin"
+  readonly property string scriptsDir: Quickshell.shellDir + "/../scripts"
+  readonly property string appleHdrFixCommand: "bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/dev/scripts/apple-hdr-fix.sh)"
+  property string appleHdrFixStatus: "none"
+  property bool appleHdrFixCopied: false
 
   // Tooltip appearance is shared with the Omarchy shell, never with Hyprland.
   property bool tooltipAvailable: false
@@ -491,12 +495,34 @@ Item {
   }
 
   function displayRefresh(message) {
+    if (!appleHdrFixProbe.running) appleHdrFixProbe.running = true
     if (displayStateProc.running) { if (message) displayRefreshMessage = message; return }
     displayRefreshMessage = message || ""
     displayLoading = true
     displayStatusMessage = message || displayStatusMessage
     displayStateProc.command = [displayHelperPath, "state"]
     displayStateProc.running = true
+  }
+
+  Process {
+    id: appleHdrFixProbe
+    command: ["bash", root.scriptsDir + "/apple-hdr-fix.sh", "--status-short"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var s = String(text || "").trim()
+        if (s === "none" || s === "needed" || s === "pending_reboot" || s === "active" || s === "upstream") {
+          root.appleHdrFixStatus = s
+        }
+      }
+    }
+  }
+
+  Timer {
+    id: appleHdrFixCopiedTimer
+    interval: 2000
+    repeat: false
+    onTriggered: root.appleHdrFixCopied = false
   }
 
   // Hotplug: when the SET of connected outputs changes (a monitor is plugged or
@@ -5573,6 +5599,79 @@ Item {
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
+          }
+
+          Rectangle {
+            visible: root.appleHdrFixStatus === "pending_reboot"
+              || (root.appleHdrFixStatus === "needed" && !root.displaySelectedIsInternal())
+              || (root.appleHdrFixStatus === "active" && root.devMode && !root.displaySelectedIsInternal())
+            width: parent.width
+            height: appleHdrFixCol.implicitHeight + Style.space(16)
+            color: Qt.alpha(root.fg, 0.06)
+            border.color: root.appleHdrFixStatus === "needed" ? Qt.alpha(Color.accent, 0.45) : Qt.alpha(root.fg, 0.16)
+            border.width: 1
+            radius: Style.cornerRadius > 0 ? Style.cornerRadius : 4
+
+            Column {
+              id: appleHdrFixCol
+              anchors.left: parent.left
+              anchors.right: parent.right
+              anchors.verticalCenter: parent.verticalCenter
+              anchors.margins: Style.space(10)
+              spacing: Style.space(6)
+
+              RowLayout {
+                width: parent.width
+                spacing: Style.space(8)
+                Text {
+                  Layout.fillWidth: true
+                  textFormat: Text.PlainText
+                  text: root.t(root.uiLang, "appleHdrFixTitle")
+                  color: root.fg
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                  font.bold: true
+                }
+                Button {
+                  visible: root.appleHdrFixStatus === "needed" || (root.appleHdrFixStatus === "active" && root.devMode)
+                  text: root.appleHdrFixCopied ? root.t(root.uiLang, "appleHdrFixCopied") : root.t(root.uiLang, "appleHdrFixCopy")
+                  foreground: root.fg
+                  fontFamily: root.fontFamily
+                  bordered: true
+                  selected: root.appleHdrFixStatus === "needed"
+                  onClicked: {
+                    root.copyToClipboard(root.appleHdrFixCommand)
+                    root.appleHdrFixCopied = true
+                    appleHdrFixCopiedTimer.restart()
+                  }
+                }
+              }
+
+              Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                text: root.appleHdrFixStatus === "pending_reboot"
+                  ? root.t(root.uiLang, "appleHdrFixPendingReboot")
+                  : (root.appleHdrFixStatus === "active"
+                     ? root.t(root.uiLang, "appleHdrFixActive")
+                     : root.t(root.uiLang, "appleHdrFixNeeded"))
+                color: Qt.alpha(root.fg, 0.8)
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.WordWrap
+              }
+
+              Text {
+                visible: root.appleHdrFixStatus === "needed" || (root.appleHdrFixStatus === "active" && root.devMode)
+                width: parent.width
+                textFormat: Text.PlainText
+                text: root.appleHdrFixCommand
+                color: Qt.alpha(root.fg, 0.72)
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                wrapMode: Text.WrapAnywhere
+              }
+            }
           }
 
           GridLayout {

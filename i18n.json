@@ -144,7 +144,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "es": {
     "tooltipAppearance": "Apariencia de las ayudas emergentes",
@@ -291,7 +297,13 @@
     "colorDepth8": "8 bits",
     "colorDepth10": "10 bits",
     "forceHdr": "Forzar HDR (ignorar EDID)",
-    "forceHdrHint": "Solo para monitores externos HDR con EDID defectuoso. Revierte en 15 s si no se ve bien."
+    "forceHdrHint": "Solo para monitores externos HDR con EDID defectuoso. Revierte en 15 s si no se ve bien.",
+    "appleHdrFixTitle": "Fix de kernel HDR para Apple Silicon",
+    "appleHdrFixNeeded": "El HDR por HDMI externo en Apple Silicon requiere el módulo appledrm parcheado (InfoFrame PS190 + 4:2:2 de 12 bits). Ejecuta este one-liner en una terminal y reinicia:",
+    "appleHdrFixPendingReboot": "El fix de kernel HDR para Apple Silicon está instalado. Reinicia para activarlo.",
+    "appleHdrFixActive": "El fix de kernel HDR para Apple Silicon está activo.",
+    "appleHdrFixCopy": "Copiar one-liner",
+    "appleHdrFixCopied": "Copiado"
   },
   "pt": {
     "tooltipAppearance": "Aparência das dicas",
@@ -391,7 +403,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "fr": {
     "tooltipAppearance": "Apparence des infobulles",
@@ -491,7 +509,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "de": {
     "tooltipAppearance": "Tooltip-Darstellung",
@@ -591,7 +615,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "it": {
     "tooltipAppearance": "Aspetto dei suggerimenti",
@@ -691,7 +721,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "nl": {
     "tooltipAppearance": "Uiterlijk van tooltips",
@@ -791,7 +827,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "pl": {
     "tooltipAppearance": "Wygląd podpowiedzi",
@@ -891,7 +933,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "ru": {
     "tooltipAppearance": "Вид подсказок",
@@ -991,7 +1039,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "ja": {
     "tooltipAppearance": "ツールチップの外観",
@@ -1091,7 +1145,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "ko": {
     "tooltipAppearance": "툴팁 모양",
@@ -1191,7 +1251,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "zh": {
     "tooltipAppearance": "提示框外观",
@@ -1291,7 +1357,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "ar": {
     "tooltipAppearance": "مظهر التلميحات",
@@ -1391,7 +1463,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "tr": {
     "tooltipAppearance": "Araç ipucu görünümü",
@@ -1491,7 +1569,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "sv": {
     "tooltipAppearance": "Verktygstipsens utseende",
@@ -1591,7 +1675,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "da": {
     "tooltipAppearance": "Værktøjstippets udseende",
@@ -1691,7 +1781,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "no": {
     "tooltipAppearance": "Verktøytipsutseende",
@@ -1791,7 +1887,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "fi": {
     "tooltipAppearance": "Työkaluvihjeen ulkoasu",
@@ -1891,7 +1993,13 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   },
   "cs": {
     "tooltipAppearance": "Vzhled popisků",
@@ -1991,6 +2099,12 @@
     "colorDepth8": "8-bit",
     "colorDepth10": "10-bit",
     "forceHdr": "Force HDR (override EDID)",
-    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable."
+    "forceHdrHint": "Only for external HDR monitors with broken EDID. Reverts automatically in 15s if unusable.",
+    "appleHdrFixTitle": "Apple Silicon HDR kernel fix",
+    "appleHdrFixNeeded": "External HDMI HDR on Apple Silicon needs the patched appledrm module (PS190 InfoFrame + 12-bit 4:2:2). Run this one-liner in a terminal, then reboot:",
+    "appleHdrFixPendingReboot": "Apple HDR kernel fix is installed. Reboot to activate it.",
+    "appleHdrFixActive": "Apple HDR kernel fix is active.",
+    "appleHdrFixCopy": "Copy one-liner",
+    "appleHdrFixCopied": "Copied"
   }
 }
