@@ -25,16 +25,167 @@ function canonicalMode(mode) {
   return p ? p.width + "x" + p.height + "@" + (Math.round(p.refresh * 100) / 100) : String(mode || "preferred")
 }
 
-// Only mode (resolution/refresh) and orientation can make the picture
-// unusable. Position, scale, mirror and enable/disable are applied directly.
+var VALID_CM_PRESETS = ["auto", "srgb", "edid", "dp3", "dcip3", "adobe", "wide", "hdr", "hdredid"]
+var VALID_SDR_EOTF = ["default", "auto", "srgb", "gamma22", "gamma22force"]
+
+function isHdrPreset(cm) {
+  return cm === "hdr" || cm === "hdredid"
+}
+
+function isValidCmPreset(cm) {
+  return typeof cm === "string" && VALID_CM_PRESETS.indexOf(cm) >= 0
+}
+
+function isValidSdrEotf(eotf) {
+  return typeof eotf === "string" && VALID_SDR_EOTF.indexOf(eotf) >= 0
+}
+
+function round2(value, fallback) {
+  var n = Number(value)
+  if (!isFinite(n)) return fallback
+  return Math.round(n * 100) / 100
+}
+
+function clamp(value, min, max, fallback) {
+  var n = Number(value)
+  if (!isFinite(n)) return fallback
+  if (n < min) return min
+  if (n > max) return max
+  return n
+}
+
+function sanitizeColorEntry(entry) {
+  if (!entry || typeof entry !== "object") return null
+  var out = {}
+  var managed = false
+  if (isValidCmPreset(entry.cm)) {
+    out.cm = entry.cm
+    managed = true
+  }
+  if (Number(entry.bitdepth) === 10 || Number(entry.bitdepth) === 8) {
+    out.bitdepth = Number(entry.bitdepth)
+    managed = true
+  }
+  if (out.cm && (isHdrPreset(out.cm) || out.cm === "wide")) {
+    out.bitdepth = 10
+  }
+  if (out.cm && isHdrPreset(out.cm)) {
+    if (entry.sdrBrightness !== undefined)
+      out.sdrBrightness = round2(clamp(entry.sdrBrightness, 0.5, 2.0, 1.0), 1.0)
+    if (entry.sdrSaturation !== undefined)
+      out.sdrSaturation = round2(clamp(entry.sdrSaturation, 0.5, 1.5, 1.0), 1.0)
+    if (isValidSdrEotf(entry.sdrEotf) && entry.sdrEotf !== "default")
+      out.sdrEotf = entry.sdrEotf
+  }
+  if (entry.supportsHdr === true || Number(entry.supportsHdr) === 1) {
+    out.supportsHdr = 1
+    out.supportsWideColor = 1
+    managed = true
+  } else if (entry.supportsWideColor === true || Number(entry.supportsWideColor) === 1) {
+    out.supportsWideColor = 1
+    managed = true
+  }
+  if (!managed) return null
+  if (isValidCmPreset(entry.baseCm)) out.baseCm = entry.baseCm
+  return out
+}
+
+function isColorManaged(d) {
+  return !!(d && (isValidCmPreset(d.cm) || Number(d.bitdepth) === 8 || Number(d.bitdepth) === 10
+    || Number(d.supportsHdr) === 1 || Number(d.supportsWideColor) === 1))
+}
+
+function mergeColor(displays, colorStore) {
+  var copy = clone(displays || [])
+  var store = colorStore && typeof colorStore === "object" ? colorStore : {}
+  for (var i = 0; i < copy.length; i++) {
+    var d = copy[i]
+    if (!d) continue
+    var key = d.fingerprint || d.name
+    var raw = (key && store[key]) || (d.name && store[d.name]) || null
+    var clean = sanitizeColorEntry(raw)
+    if (!clean) continue
+    if (clean.cm) d.cm = clean.cm
+    if (clean.bitdepth) d.bitdepth = clean.bitdepth
+    if (clean.sdrBrightness !== undefined) d.sdrBrightness = clean.sdrBrightness
+    if (clean.sdrSaturation !== undefined) d.sdrSaturation = clean.sdrSaturation
+    if (clean.sdrEotf) d.sdrEotf = clean.sdrEotf
+    if (clean.supportsHdr) d.supportsHdr = clean.supportsHdr
+    if (clean.supportsWideColor) d.supportsWideColor = clean.supportsWideColor
+    if (clean.baseCm) d.baseCm = clean.baseCm
+  }
+  return copy
+}
+
+function extractColorEntry(display, fallbackBaseCm) {
+  if (!display || !isColorManaged(display)) return null
+  return sanitizeColorEntry({
+    cm: display.cm,
+    bitdepth: display.bitdepth,
+    sdrBrightness: display.sdrBrightness,
+    sdrSaturation: display.sdrSaturation,
+    sdrEotf: display.sdrEotf,
+    supportsHdr: display.supportsHdr,
+    supportsWideColor: display.supportsWideColor,
+    baseCm: display.baseCm || fallbackBaseCm || (display.color && display.color.preset) || "srgb"
+  })
+}
+
+// Modeset-bearing color key used by requiresConfirmation(). SDR brightness,
+// saturation and EOTF tweaks stay out so they apply immediately without a 15s
+// Keep/Revert countdown.
+function colorChangeKey(d) {
+  if (!d) return ""
+  var cm = isValidCmPreset(d.cm) ? d.cm : ((d.color && isValidCmPreset(d.color.preset)) ? d.color.preset : "")
+  var bd = (Number(d.bitdepth) === 10 || Number(d.bitdepth) === 8)
+    ? Number(d.bitdepth)
+    : ((d.color && Number(d.color.bitdepth) === 10) ? 10 : 8)
+  var sh = Number(d.supportsHdr) === 1 ? 1 : 0
+  var sw = Number(d.supportsWideColor) === 1 ? 1 : 0
+  return cm + "|" + bd + "|" + sh + "|" + sw
+}
+
+// Canonical Lua hl.monitor({...}) color fields suffix. Must stay byte-identical
+// with bin/display-manager (persist_layout) and bin/display-hotplug-sync
+// (monitor_lines) so control-panel.lua never churns and reloads Hyprland.
+function monitorColorSuffix(d) {
+  if (!d || !isColorManaged(d)) return ""
+  var parts = []
+  var bd = (Number(d.bitdepth) === 10 || Number(d.bitdepth) === 8) ? Number(d.bitdepth) : 0
+  var cm = isValidCmPreset(d.cm) ? d.cm : ""
+  if (cm && (isHdrPreset(cm) || cm === "wide")) bd = 10
+  if (bd) parts.push("bitdepth = " + bd)
+  if (cm) parts.push("cm = " + JSON.stringify(cm))
+  if (cm && isHdrPreset(cm)) {
+    if (d.sdrBrightness !== undefined)
+      parts.push("sdrbrightness = " + round2(clamp(d.sdrBrightness, 0.5, 2.0, 1.0), 1.0))
+    if (d.sdrSaturation !== undefined)
+      parts.push("sdrsaturation = " + round2(clamp(d.sdrSaturation, 0.5, 1.5, 1.0), 1.0))
+    if (isValidSdrEotf(d.sdrEotf) && d.sdrEotf !== "default")
+      parts.push("sdr_eotf = " + JSON.stringify(d.sdrEotf))
+  }
+  if (Number(d.supportsWideColor) === 1 || Number(d.supportsHdr) === 1)
+    parts.push("supports_wide_color = 1")
+  if (Number(d.supportsHdr) === 1)
+    parts.push("supports_hdr = 1")
+  return parts.length ? ", " + parts.join(", ") : ""
+}
+
+// Mode (resolution/refresh), orientation, and modeset-bearing color/HDR/bitdepth
+// changes can make the picture unusable, so they go through the 15s preview +
+// Keep/Revert rollback flow. Position, scale, mirror, enable/disable and SDR
+// brightness/saturation tweaks are applied directly.
 function requiresConfirmation(current, applied) {
   var baseline = {}
   ;(applied || []).forEach(function(d) { baseline[d.name] = d })
   return (current || []).some(function(d) {
     var old = baseline[d.name]
     if (!old) return false
+    var colorChanged = (isColorManaged(d) || isColorManaged(old))
+      && colorChangeKey(d) !== colorChangeKey(old)
     return canonicalMode(d.mode) !== canonicalMode(old.mode)
       || Number(d.transform || 0) !== Number(old.transform || 0)
+      || colorChanged
   })
 }
 

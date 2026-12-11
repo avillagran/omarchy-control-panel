@@ -36,6 +36,10 @@ assert.match(core, /saved\.mirror !== undefined/,
   'profile display restore must include mirror state');
 assert.match(core, /L\.push\(["']-- Display layout["']\)[\s\S]*?hl\.monitor/,
   'rewriting control-panel.lua must retain the applied monitor layout');
+assert.match(core, /DisplayModel\.monitorColorSuffix\(d\)/,
+  'writeLua must persist per-monitor HDR/color fields using the canonical suffix');
+assert.match(core, /displayColor:\s*displayColorPrefs/,
+  'savePrefs must persist per-monitor displayColor preferences');
 assert.match(superWStartup, /win\.tags[\s\S]*?chromium-based-browser[\s\S]*?firefox-based-browser/,
   'SUPER+W must use Omarchy browser tags instead of depending only on a class field');
 assert.match(superWStartup, /hl\.dsp\.send_key_state\(\{ mods = \\"CTRL\\", key = \\"W\\", state = \\"down\\" \}\)[\s\S]*?state = \\"up\\"/,

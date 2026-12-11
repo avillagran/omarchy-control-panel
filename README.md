@@ -65,9 +65,8 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
   - 3-finger swipe to switch workspaces, into empty ones too or only between busy ones
 - **Animations**: system animations, workspace transition, flat pointer acceleration, speed/sensitivity
 - **Windows**: inner/outer gaps, font size, Omarchy's square single-window and no-gaps toggles, animations and workspace distribution (on Omarchy 4.6 and later, Omarchy's own per-monitor workspaces are left in charge)
-- **Displays**: layout, resolution/refresh/orientation/scale (with effective logical resolution readout and an opt-in **Intermediate scales** toggle that unlocks 125%, 150%, 175%, etc. on any panel via `debug:disable_scale_checks`), a color per monitor, and square/rounded/circle/none workspace indicators in the bar. Profiles remember a separate layout for each physical monitor combination using EDID identity rather than connector names.
+- **Displays**: layout, resolution/refresh/orientation/scale (with effective logical resolution readout and an opt-in **Intermediate scales** toggle that unlocks 125%, 150%, 175%, etc. on any panel via `debug:disable_scale_checks`), per-display **Color & HDR** (10-bit PQ HDR with SDR brightness/saturation/tone-curve controls and 15 s rollback on HDR-capable monitors, plus Display P3 / EDID / 10-bit profile selection on non-HDR panels), a color per monitor, and square/rounded/circle/none workspace indicators in the bar. Profiles remember a separate layout for each physical monitor combination using EDID identity rather than connector names.
 - **Devices**: keyboard backlight, APFS (macOS disks): mount and unmount through udisks (`udisksctl`, polkit asks when needed). The driver, [linux-apfs-rw-dkms](https://aur.archlinux.org/packages/linux-apfs-rw-dkms), comes from the AUR; the panel only links to it.
-- **QuickView (development)**: native Control Panel overview with live window cards and workspace activation, available from Dev mode.
 - **Keyboard & Language**: physical layout, system language
 - **Task Manager**: [omarchy-task-manager](https://github.com/avillagran/omarchy-task-manager) pauses memory-hungry apps before the desktop freezes. It stays its own plugin and repo. Control Panel > Task Manager shows Omi, live CPU/RAM and the activity graph; its switch adds it through `omarchy plugin add` the first time you turn it on, and enables or disables it with `omarchy plugin enable|disable` after that.
 - **OmaBridge (optional, off by default)**: private links between your devices ([details](#omabridge))
@@ -155,9 +154,6 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
   text while the shortcut is held. It is installed by the always-running bar
   widget at login and repaired automatically after a Hyprland reload, without
   requiring the Control Panel window to be opened.
-- **QuickView preview (Dev mode)**: a native workspace/window overview powered by the pinned
-  [qs-hyprview](https://github.com/dom0/qs-hyprview) project, with
-  Omarchy-specific launcher and integration patches kept separately.
 - **Safe installer reruns**: running the one-liner again updates an existing
   plugin checkout instead of leaving an older installed revision in place.
 
@@ -212,7 +208,7 @@ asks you to install or update it and changes nothing.
 
 ## Backup and recovery (development)
 
-Backup, Network Devices, QuickView and the SUPER+W browser override are development features hidden by default. Enable **Dev mode** from the Profiles title only when testing them.
+Backup, Network Devices, and the SUPER+W / SUPER+R browser shortcuts are development features hidden by default. Enable **Dev mode** from the Profiles title only when testing them.
 
 The standalone desktop panel includes a Backup page, before Profiles, with
 independent configuration and file selections, preview/confirmation, snapshot
@@ -239,15 +235,6 @@ credential stores and symlinks are excluded, package inventory is saved but
 packages are not reinstalled, and staged configurations are not activated.
 Review restored data before applying it. See [the backup contract](docs/backup.md)
 for exclusions, format, recovery procedure, limitations and fixture-only tests.
-
-## QuickView
-
-QuickView uses [qs-hyprview](https://github.com/dom0/qs-hyprview), authored by
-Domenico Martella ([dom0](https://github.com/dom0)), as its overview renderer.
-It remains a pinned GPL-3.0 submodule; this plugin owns only its launcher,
-gesture/key-binding integration, and Omarchy-specific extensions. See
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the pinned revision and
-license notice.
 
 ## Scroll inertia
 

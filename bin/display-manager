@@ -49,7 +49,7 @@ drm_connectors() {
   done | jq -Rsc 'split("\n") | map(select(length > 0))'
 }
 
-state_prog='def fp: (.name // "unknown") as $n | [(.make // ""), (.model // ""), (.serial // "")] | map(select(length > 0)) | if length > 0 then join("|") else $n end; def physical_name: (.name // "") | test("^(eDP|DP|HDMI-[AB]|DVI-[ID]|LVDS|DSI|VGA|Virtual|DisplayPort|Composite|SVIDEO|TV|DPI|Writeback)-[0-9]+$"); def virtual: (.name // "unknown") as $n | (fp == $n) and (if ($drm | length) > 0 then (($drm | index($n)) == null) else (physical_name | not) end); [ .[] | { name, description, make, model, serial, fingerprint: fp, virtual: virtual, disabled: (.name as $mon | if ($active | length) > 0 then (($active | index($mon)) == null) else (.disabled == true) end), focused: (.focused == true), mode: ((.width|tostring) + "x" + (.height|tostring) + "@" + ((.refreshRate // 60)|tostring)), width, height, refresh: (.refreshRate // 60), x, y, scale: (.scale // 1), transform: (.transform // 0), mirror: (if (.mirrorOf // "none") == "none" then "" else .mirrorOf end), modes: (.availableModes // []) } ]'
+state_prog='def fp: (.name // "unknown") as $n | [(.make // ""), (.model // ""), (.serial // "")] | map(select(length > 0)) | if length > 0 then join("|") else $n end; def physical_name: (.name // "") | test("^(eDP|DP|HDMI-[AB]|DVI-[ID]|LVDS|DSI|VGA|Virtual|DisplayPort|Composite|SVIDEO|TV|DPI|Writeback)-[0-9]+$"); def virtual: (.name // "unknown") as $n | (fp == $n) and (if ($drm | length) > 0 then (($drm | index($n)) == null) else (physical_name | not) end); [ .[] | { name, description, make, model, serial, fingerprint: fp, virtual: virtual, disabled: (.name as $mon | if ($active | length) > 0 then (($active | index($mon)) == null) else (.disabled == true) end), focused: (.focused == true), mode: ((.width|tostring) + "x" + (.height|tostring) + "@" + ((.refreshRate // 60)|tostring)), width, height, refresh: (.refreshRate // 60), x, y, scale: (.scale // 1), transform: (.transform // 0), mirror: (if (.mirrorOf // "none") == "none" then "" else .mirrorOf end), modes: (.availableModes // []), caps: { known: (.hardwareDetails != null), hdr: (.hardwareDetails.hdr == true), bt2020: (.hardwareDetails.bt2020 == true), chroma: (.hardwareDetails.chroma == true) }, color: { preset: (.colorManagementPreset // ""), format: (.currentFormat // ""), bitdepth: (if ((.currentFormat // "") | test("2101010|16161616")) then 10 else 8 end), sdrBrightness: (.sdrBrightness // 1), sdrSaturation: (.sdrSaturation // 1), sdrMinLuminance: (.sdrMinLuminance // 0.2), sdrMaxLuminance: (.sdrMaxLuminance // 80) } } ]'
 
 state() {
   local active drm
@@ -162,6 +162,14 @@ validate_config() {
               and ($config | any(.name == $target and .disabled != true and (.mirror // "") == ""))
             )
           ))
+          and (.cm == null or ((.cm | type) == "string" and (.cm | test("^(auto|srgb|edid|dp3|dcip3|adobe|wide|hdr|hdredid)$"))))
+          and (.bitdepth == null or .bitdepth == 8 or .bitdepth == 10)
+          and ((((.cm // "") | test("^(hdr|hdredid|wide)$")) | not) or (.bitdepth == 10))
+          and (.sdrBrightness == null or ((.sdrBrightness | type) == "number" and .sdrBrightness >= 0.5 and .sdrBrightness <= 2.0))
+          and (.sdrSaturation == null or ((.sdrSaturation | type) == "number" and .sdrSaturation >= 0.5 and .sdrSaturation <= 1.5))
+          and (.sdrEotf == null or ((.sdrEotf | type) == "string" and (.sdrEotf | test("^(default|auto|srgb|gamma22|gamma22force)$"))))
+          and (.supportsHdr == null or .supportsHdr == 0 or .supportsHdr == 1)
+          and (.supportsWideColor == null or .supportsWideColor == 0 or .supportsWideColor == 1)
         )
       );
     . as $config
@@ -181,11 +189,45 @@ validate_config() {
     || die "Invalid display configuration"
 }
 
+# Canonical hl.monitor({...}) color fields suffix, shared by apply_monitor_row
+# and persist_layout (and mirrored byte-for-byte in DisplayModel.js and
+# bin/display-hotplug-sync). When use_revert=1, falls back to .revertColor so
+# preview rollback can explicitly restore a previously unmanaged output's cm.
+color_lua_suffix() {
+  local row=$1 use_revert=${2:-0}
+  jq -r --argjson use_revert "$use_revert" '
+    def r2: ((. * 100 | round) / 100 | tostring);
+    def valid_cm: type == "string" and test("^(auto|srgb|edid|dp3|dcip3|adobe|wide|hdr|hdredid)$");
+    def valid_eotf: type == "string" and test("^(default|auto|srgb|gamma22|gamma22force)$");
+    def is_hdr: . == "hdr" or . == "hdredid";
+    (if $use_revert == 1 then (.cm // .revertColor.cm // null) else (.cm // null) end) as $cm
+    | (if $use_revert == 1 then (.bitdepth // .revertColor.bitdepth // null) else (.bitdepth // null) end) as $bd_raw
+    | (if $use_revert == 1 then (.sdrBrightness // .revertColor.sdrBrightness // null) else (.sdrBrightness // null) end) as $sb
+    | (if $use_revert == 1 then (.sdrSaturation // .revertColor.sdrSaturation // null) else (.sdrSaturation // null) end) as $ss
+    | (.sdrEotf // null) as $eotf
+    | (.supportsHdr // 0) as $sh
+    | (.supportsWideColor // 0) as $sw
+    | (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr or . == "wide")) then 10
+       elif ($bd_raw == 8 or $bd_raw == 10) then $bd_raw
+       else null end) as $bd
+    | [
+        (if $bd != null then "bitdepth = \($bd)" else empty end),
+        (if ($cm != null and ($cm | valid_cm)) then "cm = \($cm | @json)" else empty end),
+        (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $sb != null) then "sdrbrightness = \($sb | r2)" else empty end),
+        (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $ss != null) then "sdrsaturation = \($ss | r2)" else empty end),
+        (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $eotf != null and ($eotf | valid_eotf) and $eotf != "default") then "sdr_eotf = \($eotf | @json)" else empty end),
+        (if ($sw == 1 or $sh == 1) then "supports_wide_color = 1" else empty end),
+        (if ($sh == 1) then "supports_hdr = 1" else empty end)
+      ]
+    | if length > 0 then ", " + join(", ") else "" end
+  ' <<<"$row"
+}
+
 # Apply a single monitor row through `hyprctl eval`. Shared between the
 # position-first and scale/mode phases so both paths build the same Lua
 # expression.
 apply_monitor_row() {
-  local row=$1 name name_lua expression mode mode_lua position_lua x y scale transform mirror mirror_lua
+  local row=$1 name name_lua expression mode mode_lua position_lua x y scale transform mirror mirror_lua color_suffix
   name=$(jq -r '.name' <<<"$row")
   name_lua=$(jq -Rn --arg value "$name" '$value')
   if [[ $(jq -r '.disabled // false' <<<"$row") == true ]]; then
@@ -213,12 +255,13 @@ apply_monitor_row() {
     mirror=$(jq -r '.mirror // ""' <<<"$row")
     mode_lua=$(jq -Rn --arg value "$mode" '$value')
     position_lua=$(jq -Rn --arg value "${x}x${y}" '$value')
+    color_suffix=$(color_lua_suffix "$row" 1)
     expression="hl.monitor({ output = $name_lua, mode = $mode_lua, position = $position_lua, scale = $scale, transform = $transform"
     if [[ -n $mirror ]]; then
       mirror_lua=$(jq -Rn --arg value "$mirror" '$value')
       expression+=", mirror = $mirror_lua"
     fi
-    expression+=" })"
+    expression+="${color_suffix} })"
   fi
   hyprctl eval "$expression" >/dev/null 2>&1 || die "Hyprland rejected settings for $name"
 }
@@ -290,7 +333,15 @@ apply_config() {
                     or $got.x != $want.x or $got.y != $want.y
                     or (($got.scale - $want.scale) | fabs) > 0.015
                     or $got.transform != $want.transform
-                    or $got.mirror != ($want.mirror // "")))
+                    or $got.mirror != ($want.mirror // "")
+                    or (($want.cm // $want.revertColor.cm) != null and ($want.cm // $want.revertColor.cm) != ($got.color.preset // ""))
+                    or (($want.bitdepth // $want.revertColor.bitdepth) != null and ($want.bitdepth // $want.revertColor.bitdepth) != ($got.color.bitdepth // 8))
+                    or ((($want.cm // $want.revertColor.cm // "") | test("^(hdr|hdredid)$")) and (
+                         (($want.sdrBrightness // $want.revertColor.sdrBrightness) != null and ((($want.sdrBrightness // $want.revertColor.sdrBrightness) - ($got.color.sdrBrightness // 1)) | fabs) > 0.005)
+                         or (($want.sdrSaturation // $want.revertColor.sdrSaturation) != null and ((($want.sdrSaturation // $want.revertColor.sdrSaturation) - ($got.color.sdrSaturation // 1)) | fabs) > 0.005)
+                         or ($want.sdrEotf != null)))
+                    or (($want.supportsHdr // 0) == 1)
+                    or (($want.supportsWideColor // 0) == 1)))
             then
             {
               want: ($want + { __priority: (
@@ -368,7 +419,7 @@ apply_config() {
         else
           ($want | dimensions) as $mode
           | ($want.mirror // "") as $wanted_mirror
-          | select(
+          | if (
               $got.disabled == true or
               $got.width != ($mode.width | tonumber) or
               $got.height != ($mode.height | tonumber) or
@@ -380,8 +431,16 @@ apply_config() {
               $got.transform != $want.transform or
               $got.mirror != $wanted_mirror or
               (($wanted_mirror == "") and ($got.x != $want.x or $got.y != $want.y))
-            )
-          | "\($want.name) stayed at \($got.width)x\($got.height)@\($got.refresh), position \($got.x)x\($got.y), scale \($got.scale), transform \($got.transform), mirror \($got.mirror); requested \($want.mode), position \($want.x)x\($want.y), scale \($want.scale), transform \($want.transform), mirror \($wanted_mirror)"
+            ) then
+              "\($want.name) stayed at \($got.width)x\($got.height)@\($got.refresh), position \($got.x)x\($got.y), scale \($got.scale), transform \($got.transform), mirror \($got.mirror); requested \($want.mode), position \($want.x)x\($want.y), scale \($want.scale), transform \($want.transform), mirror \($wanted_mirror)"
+            elif ($want.cm != null and $want.cm != "auto" and ($got.color.preset // "") != "" and ($got.color.preset // "") != $want.cm) then
+              "color mode rejected for \($want.name): got \($got.color.preset), requested \($want.cm)"
+            elif ($want.cm != null and ($want.cm | test("^(hdr|hdredid)$")) and (
+              ($want.sdrBrightness != null and (($got.color.sdrBrightness - $want.sdrBrightness) | fabs) > 0.03)
+              or ($want.sdrSaturation != null and (($got.color.sdrSaturation - $want.sdrSaturation) | fabs) > 0.03)
+            )) then
+              "color mode rejected for \($want.name): SDR levels did not apply"
+            else empty end
         end
     ) // empty
   '); then
@@ -443,10 +502,12 @@ persist_layout() {
         x=$(jq -r '.x // 0' <<<"$d"); y=$(jq -r '.y // 0' <<<"$d")
         scale=$(jq -r '.scale // 1' <<<"$d"); transform=$(jq -r '.transform // 0' <<<"$d")
         mirror=$(jq -r '.mirror // ""' <<<"$d")
+        local color_suffix
+        color_suffix=$(color_lua_suffix "$d" 0)
         if [[ -n $mirror ]]; then
-          echo "hl.monitor({ output = \"$name\", mode = \"$mode\", position = \"${x}x${y}\", scale = $scale, transform = $transform, mirror = \"$mirror\" })"
+          echo "hl.monitor({ output = \"$name\", mode = \"$mode\", position = \"${x}x${y}\", scale = $scale, transform = $transform, mirror = \"$mirror\"${color_suffix} })"
         else
-          echo "hl.monitor({ output = \"$name\", mode = \"$mode\", position = \"${x}x${y}\", scale = $scale, transform = $transform })"
+          echo "hl.monitor({ output = \"$name\", mode = \"$mode\", position = \"${x}x${y}\", scale = $scale, transform = $transform${color_suffix} })"
         fi
       fi
     done
@@ -529,7 +590,7 @@ preview() {
   # and what happened, even after a shell restart or log rotation.
   validate_config "$config"
   snapshot_tmp=$(mktemp "$state_root/pending.XXXXXX")
-  state >"$snapshot_tmp"
+  state | jq -c 'map(if (.color.preset // "") != "" then . + { revertColor: { cm: .color.preset, bitdepth: .color.bitdepth, sdrBrightness: .color.sdrBrightness, sdrSaturation: .color.sdrSaturation } } else . end)' >"$snapshot_tmp"
   mv "$snapshot_tmp" "$pending_file"
   if ! apply_error=$(apply_config "$config" 2>&1); then
     local saved_mode=$scale_checks_mode snapshot

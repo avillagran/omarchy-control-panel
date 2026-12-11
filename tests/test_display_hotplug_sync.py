@@ -241,6 +241,27 @@ class DisplayHotplugSyncTests(unittest.TestCase):
         disabled = module.rewrite_lua(enabled, displays, [], intermediate_scales=False)
         self.assertNotIn("disable_scale_checks", disabled)
 
+    def test_monitor_lines_and_overlay_color_match_canonical_hdr_lua(self):
+        displays = [
+            {"name": "eDP-1", "fingerprint": "Apple|Panel|1", "mode": "3456x2234@120", "x": 0, "y": 0, "scale": 2,
+             "transform": 0, "mirror": "", "disabled": False},
+            {"name": "HDMI-A-1", "fingerprint": "LG|HDR|2", "mode": "2560x1440@74.96", "x": 1728, "y": 0, "scale": 1.25,
+             "transform": 0, "mirror": "", "disabled": False},
+        ]
+        color_store = {
+            "LG|HDR|2": {"cm": "hdr", "bitdepth": 10, "sdrBrightness": 1.20, "sdrSaturation": 1.00, "sdrEotf": "gamma22"}
+        }
+        overlaid = module.overlay_color(displays, color_store)
+        lines = module.monitor_lines(overlaid)
+        self.assertEqual(
+            lines[0],
+            'hl.monitor({ output = "eDP-1", mode = "3456x2234@120", position = "0x0", scale = 2, transform = 0 })'
+        )
+        self.assertEqual(
+            lines[1],
+            'hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@74.96", position = "1728x0", scale = 1.25, transform = 0, bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1, sdr_eotf = "gamma22" })'
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

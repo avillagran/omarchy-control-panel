@@ -113,7 +113,26 @@ if [[ ${1:-} == eval ]]; then
     if [[ $expression =~ mirror[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then
       mirror=${BASH_REMATCH[1]}
     fi
-    jq --arg name "$name" --arg mirror "$mirror" \
+    cm=""
+    if [[ $expression =~ cm[[:space:]]*=[[:space:]]*\"([^\"]+)\" ]]; then
+      cm=${BASH_REMATCH[1]}
+    fi
+    if [[ -f ${TEST_REJECT_HDR:-} && ($cm == "hdr" || $cm == "hdredid") ]]; then
+      cm="srgb"
+    fi
+    bitdepth=""
+    if [[ $expression =~ bitdepth[[:space:]]*=[[:space:]]*([0-9]+) ]]; then
+      bitdepth=${BASH_REMATCH[1]}
+    fi
+    sdrb=""
+    if [[ $expression =~ sdrbrightness[[:space:]]*=[[:space:]]*([0-9.]+) ]]; then
+      sdrb=${BASH_REMATCH[1]}
+    fi
+    sdrs=""
+    if [[ $expression =~ sdrsaturation[[:space:]]*=[[:space:]]*([0-9.]+) ]]; then
+      sdrs=${BASH_REMATCH[1]}
+    fi
+    jq --arg name "$name" --arg mirror "$mirror" --arg cm "$cm" --arg bitdepth "$bitdepth" --arg sdrb "$sdrb" --arg sdrs "$sdrs" \
       --argjson width "$width" --argjson height "$height" --argjson refresh "$refresh" \
       --argjson x "$x" --argjson y "$y" --argjson scale "$scale" --argjson transform "$transform" '
       map(if .name == $name then
@@ -121,6 +140,10 @@ if [[ ${1:-} == eval ]]; then
         | .width = $width | .height = $height | .refreshRate = $refresh
         | .x = $x | .y = $y | .scale = $scale | .transform = $transform
         | .mirrorOf = $mirror
+        | (if $cm != "" then .colorManagementPreset = $cm else . end)
+        | (if $bitdepth == "10" then .currentFormat = "XRGB2101010" elif $bitdepth == "8" then .currentFormat = "XRGB8888" else . end)
+        | (if $sdrb != "" then .sdrBrightness = ($sdrb | tonumber) else . end)
+        | (if $sdrs != "" then .sdrSaturation = ($sdrs | tonumber) else . end)
       else . end)' "$TEST_MONITORS" >"$tmp"
     grep -qxF "$name" "$TEST_ACTIVE_NAMES" || printf '%s\n' "$name" >>"$TEST_ACTIVE_NAMES"
   fi
@@ -155,6 +178,7 @@ export TEST_FAIL_NEXT_EVAL="$fixture_dir/fail-next-eval"
 export TEST_FAIL_EVAL_AT="$fixture_dir/fail-eval-at"
 export TEST_IGNORE_EVALS="$fixture_dir/ignore-evals"
 export TEST_DISABLE_SCALE_CHECKS="$fixture_dir/disable-scale-checks"
+export TEST_REJECT_HDR="$fixture_dir/reject-hdr"
 export DISPLAY_MANAGER_SETTLE_SECONDS=0
 helper="$project_dir/bin/display-manager"
 
@@ -338,5 +362,55 @@ if grep -q 'disable_scale_checks' "$lua_file"; then
   echo "expected --strict-scales to remove disable_scale_checks from control-panel.lua" >&2
   exit 1
 fi
+
+# Color & HDR: state exposes caps/color, preview applies canonical HDR Lua,
+# revert explicitly restores previous cm without polluting Lua, invalid/unsafe
+# cm values are rejected, and a compositor HDR rejection fails hard & rolls back.
+cat >"$TEST_MONITORS" <<'JSON'
+[
+  {"name":"eDP-1","description":"Apple","make":"Apple","model":"Panel","serial":"1","disabled":false,"focused":true,"width":3456,"height":2234,"refreshRate":120,"x":0,"y":0,"scale":2,"transform":0,"mirrorOf":"none","availableModes":["3456x2234@120.00Hz"],"currentFormat":"XRGB8888","colorManagementPreset":"edid","sdrBrightness":1,"sdrSaturation":1,"hardwareDetails":{"backend":"drm","hdr":false,"chroma":true,"bt2020":false}},
+  {"name":"DP-1","description":"LG HDR","make":"LG","model":"HDR QHD","serial":"2","disabled":false,"focused":false,"width":2560,"height":1440,"refreshRate":60,"x":1728,"y":0,"scale":1.25,"transform":0,"mirrorOf":"none","availableModes":["2560x1440@60.00Hz"],"currentFormat":"XRGB8888","colorManagementPreset":"srgb","sdrBrightness":1,"sdrSaturation":1,"hardwareDetails":{"backend":"drm","hdr":true,"chroma":true,"bt2020":true}}
+]
+JSON
+hdr_state=$($helper state)
+jq -e '.[0].caps.known == true and .[0].caps.hdr == false and .[0].color.preset == "edid" and .[1].caps.hdr == true and .[1].color.bitdepth == 8' <<<"$hdr_state" >/dev/null \
+  || { echo "state did not report caps/color properly" >&2; exit 1; }
+
+# Reject invalid cm (Lua injection guard) and HDR without 10-bit.
+for bad_color in \
+  "$(jq -c '.[1] += {cm:"hdr\"; os.execute(\"id\")", bitdepth:10}' <<<"$hdr_state")" \
+  "$(jq -c '.[1] += {cm:"hdr", bitdepth:8}' <<<"$hdr_state")" \
+  "$(jq -c '.[1] += {cm:"wide", bitdepth:8}' <<<"$hdr_state")"; do
+  if $helper preview "$bad_color" >/dev/null 2>&1; then
+    echo "Expected invalid color configuration to be rejected" >&2
+    exit 1
+  fi
+done
+
+# Preview HDR on DP-1 -> emits canonical color suffix, then revert restores srgb & clean Lua.
+hdr_on=$(jq -c '.[1] += {cm:"hdr", bitdepth:10, sdrBrightness:1.2, sdrSaturation:1.05, sdrEotf:"gamma22"}' <<<"$hdr_state")
+: >"$TEST_CALLS"
+$helper preview "$hdr_on" >/dev/null
+grep -qF 'bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1.05, sdr_eotf = "gamma22"' "$TEST_CALLS" \
+  || { echo "expected canonical HDR Lua suffix in eval" >&2; exit 1; }
+grep -qF 'bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1.05, sdr_eotf = "gamma22"' "$lua_file" \
+  || { echo "expected canonical HDR Lua suffix persisted" >&2; exit 1; }
+$helper state | jq -e '.[1].color.preset == "hdr" and .[1].color.bitdepth == 10' >/dev/null
+: >"$TEST_CALLS"
+$helper revert >/dev/null
+grep -qF 'bitdepth = 8, cm = "srgb"' "$TEST_CALLS" \
+  || { echo "revert must explicitly restore previous cm to Hyprland" >&2; exit 1; }
+if grep -q 'cm = ' "$lua_file"; then
+  echo "revert of previously unmanaged monitor must leave control-panel.lua clean" >&2
+  exit 1
+fi
+
+# Compositor rejecting HDR (falls back to srgb) must fail hard and not report ok.
+touch "$TEST_REJECT_HDR"
+if $helper preview "$hdr_on" >/dev/null 2>&1; then
+  echo "Expected compositor-rejected HDR to fail preview" >&2
+  exit 1
+fi
+rm -f "$TEST_REJECT_HDR"
 
 echo "display-manager helper tests passed"

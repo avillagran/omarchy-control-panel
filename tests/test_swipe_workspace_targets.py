@@ -20,7 +20,7 @@ def generate(*extra):
         output = root / 'control-panel-gestures.lua'
         subprocess.run(['python3', str(SCRIPT), '--enabled', 'true', '--no-reload',
                         '--input', str(root / 'input.lua'), '--output', str(output),
-                        '--quickview', '/nonexistent/quickview.sh', *extra],
+                        *extra],
                        check=True, capture_output=True, text=True, timeout=30)
         return output.read_text()
 
@@ -31,7 +31,11 @@ def swipe_targets(text):
 
 class SwipeWorkspaceTargetsTest(unittest.TestCase):
     def test_defaults_cycle_existing_workspaces(self):
-        self.assertEqual(swipe_targets(generate()), ['e+1', 'e-1'])
+        text = generate()
+        self.assertEqual(swipe_targets(text), ['e+1', 'e-1'])
+        self.assertNotIn('quickview', text.lower())
+        self.assertNotIn('SUPER + SHIFT + up', text)
+        self.assertNotIn('direction = "up"', text)
 
     def test_bare_relative_targets_are_rewritten(self):
         self.assertEqual(swipe_targets(generate('--left', '+1', '--right', '-1')), ['e+1', 'e-1'])

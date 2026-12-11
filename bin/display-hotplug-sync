@@ -109,21 +109,83 @@ def saved_entry(saved, display):
     return wanted if isinstance(wanted, dict) else None
 
 
-def merge_layout(current, active_names, saved):
+VALID_CM_PRESETS = {"auto", "srgb", "edid", "dp3", "dcip3", "adobe", "wide", "hdr", "hdredid"}
+VALID_SDR_EOTF = {"default", "auto", "srgb", "gamma22", "gamma22force"}
+COLOR_KEYS = ("cm", "bitdepth", "sdrBrightness", "sdrSaturation", "sdrEotf", "supportsHdr", "supportsWideColor")
+
+
+def format_color_number(value, low, high, fallback):
+    n = number(value, fallback)
+    n = max(low, min(high, n))
+    rounded = round(n, 2)
+    return str(int(rounded)) if rounded.is_integer() else f"{rounded:g}"
+
+
+def color_lua_suffix(row):
+    """Canonical hl.monitor({...}) color suffix, matching DisplayModel.js and display-manager."""
+    cm = row.get("cm") if row.get("cm") in VALID_CM_PRESETS else None
+    bd_raw = row.get("bitdepth")
+    bd = int(bd_raw) if bd_raw in (8, 10) else None
+    sh = 1 if row.get("supportsHdr") in (1, True) else 0
+    sw = 1 if row.get("supportsWideColor") in (1, True) or sh == 1 else 0
+    if cm in ("hdr", "hdredid", "wide"):
+        bd = 10
+    if not (cm or bd or sh or sw):
+        return ""
+    parts = []
+    if bd is not None:
+        parts.append(f"bitdepth = {bd}")
+    if cm is not None:
+        parts.append(f"cm = {json.dumps(cm)}")
+    if cm in ("hdr", "hdredid"):
+        if row.get("sdrBrightness") is not None:
+            parts.append(f"sdrbrightness = {format_color_number(row.get('sdrBrightness'), 0.5, 2.0, 1.0)}")
+        if row.get("sdrSaturation") is not None:
+            parts.append(f"sdrsaturation = {format_color_number(row.get('sdrSaturation'), 0.5, 1.5, 1.0)}")
+        eotf = row.get("sdrEotf")
+        if eotf in VALID_SDR_EOTF and eotf != "default":
+            parts.append(f"sdr_eotf = {json.dumps(eotf)}")
+    if sw == 1:
+        parts.append("supports_wide_color = 1")
+    if sh == 1:
+        parts.append("supports_hdr = 1")
+    return ", " + ", ".join(parts) if parts else ""
+
+
+def overlay_color(rows, color_store):
+    if not isinstance(color_store, dict):
+        return rows
+    out = []
+    for row in rows:
+        merged = dict(row)
+        entry = color_store.get(row.get("fingerprint")) or color_store.get(row.get("name"))
+        if isinstance(entry, dict):
+            for key in COLOR_KEYS:
+                if key in entry and entry[key] is not None:
+                    merged[key] = entry[key]
+        out.append(merged)
+    return out
+
+
+def merge_layout(current, active_names, saved, color_store=None):
     result = []
     for display in current:
         name = display.get("name")
         if name not in active_names:
             continue
-        wanted = saved_entry(saved, display)
-        if wanted is None:
-            result.append(display)
-            continue
         merged = dict(display)
-        for key in ("scale", "mode", "x", "y", "transform", "mirror"):
-            if key in wanted:
-                merged[key] = wanted[key]
-        merged["disabled"] = False
+        if isinstance(color_store, dict):
+            c_entry = color_store.get(display.get("fingerprint")) or color_store.get(name)
+            if isinstance(c_entry, dict):
+                for key in COLOR_KEYS:
+                    if key in c_entry and c_entry[key] is not None:
+                        merged[key] = c_entry[key]
+        wanted = saved_entry(saved, display)
+        if wanted is not None:
+            for key in ("scale", "mode", "x", "y", "transform", "mirror", *COLOR_KEYS):
+                if key in wanted and wanted[key] is not None:
+                    merged[key] = wanted[key]
+            merged["disabled"] = False
         result.append(merged)
     return result
 
@@ -289,9 +351,10 @@ def monitor_lines(displays):
         mode = json.dumps(str(row.get("mode") or "preferred").removesuffix("Hz"))
         position = json.dumps(f"{round(number(row.get('x')))}x{round(number(row.get('y')))}")
         mirror = f", mirror = {json.dumps(row['mirror'])}" if row.get("mirror") else ""
+        color = color_lua_suffix(row)
         lines.append(f"hl.monitor({{ output = {output}, mode = {mode}, position = {position}, "
                      f"scale = {lua_number(row.get('scale'))}, "
-                     f"transform = {int(number(row.get('transform')))}{mirror} }})")
+                     f"transform = {int(number(row.get('transform')))}{mirror}{color} }})")
     return lines
 
 
@@ -362,7 +425,18 @@ def run_json(command):
 
 def comparable(rows):
     keys = ("name", "scale", "mode", "x", "y", "transform", "mirror", "disabled")
-    return [{key: row.get(key) for key in keys} for row in rows]
+    out = []
+    for row in rows:
+        item = {key: row.get(key) for key in keys}
+        if any(row.get(k) is not None for k in COLOR_KEYS):
+            live_color = row.get("color") if isinstance(row.get("color"), dict) else {}
+            item["cm"] = row.get("cm") if row.get("cm") is not None else live_color.get("preset")
+            item["bitdepth"] = row.get("bitdepth") if row.get("bitdepth") is not None else live_color.get("bitdepth")
+            if item["cm"] in ("hdr", "hdredid"):
+                item["sdrBrightness"] = round(number(row.get("sdrBrightness", live_color.get("sdrBrightness")), 1.0), 2)
+                item["sdrSaturation"] = round(number(row.get("sdrSaturation", live_color.get("sdrSaturation")), 1.0), 2)
+        out.append(item)
+    return out
 
 
 def acquire(lock):
@@ -402,10 +476,21 @@ def sync(startup, paths, display_manager):
 
     prefs = load_json(paths["prefs"])
     intermediate_scales = bool(prefs.get("intermediateScales")) if prefs else None
+    color_store = prefs.get("displayColor") if isinstance(prefs.get("displayColor"), dict) else {}
 
     saved = active_display_map(load_json(paths["profiles"]), connected) if restore else {}
-    wanted = place_unsaved(merge_layout(current, active_names, saved), saved) if restore else connected
-    if comparable(wanted) != comparable(connected):
+    wanted = place_unsaved(merge_layout(current, active_names, saved, color_store), saved) if restore else overlay_color(connected, color_store)
+    live_projected = []
+    for row in connected:
+        proj = dict(row)
+        live_c = row.get("color") if isinstance(row.get("color"), dict) else {}
+        if any(w.get("name") == row.get("name") and any(w.get(k) is not None for k in COLOR_KEYS) for w in wanted):
+            proj["cm"] = live_c.get("preset")
+            proj["bitdepth"] = live_c.get("bitdepth")
+            proj["sdrBrightness"] = live_c.get("sdrBrightness")
+            proj["sdrSaturation"] = live_c.get("sdrSaturation")
+        live_projected.append(proj)
+    if comparable(wanted) != comparable(live_projected):
         cmd = [str(display_manager), "apply"]
         if intermediate_scales is True:
             cmd.append("--allow-intermediate")
@@ -415,6 +500,7 @@ def sync(startup, paths, display_manager):
         subprocess.run(cmd, text=True, capture_output=True, timeout=45, check=True)
         report["layoutChanged"] = True
         current, active_names, connected = physical_state(display_manager)
+    connected = overlay_color(connected, color_store)
 
     omarchy = omarchy_workspaces(paths["omarchy"])
     # With Omarchy's blocks the plan is empty, which also drops the rules an

@@ -136,9 +136,6 @@ Item {
   property bool naturalScroll: false
   property bool animationsEnabled: true
   property bool wsAnimationOn: false
-  property bool missionControlEnabled: false
-  property bool missionControlBusy: false
-  property string missionControlError: ""
   property string workspaceIndicatorMode: "none"
   property int workspaceIndicatorPadding: 4
   property string workspaceNumeralStyle: "arabic"
@@ -327,7 +324,6 @@ Item {
   property bool displayLoading: false
   property var monitorColors: ({})
   property var workspaceThemeColors: ({})
-  // QuickView is rendered natively by the existing overview component.
   // Names of outputs seen on the last state read, used to detect a hotplugged
   // (newly connected) monitor and auto-arrange it.
   property var displayKnownNames: []
@@ -348,6 +344,9 @@ Item {
   // Allow non-exact intermediate scales (125%, 150%, 175%, …) via Hyprland's
   // debug:disable_scale_checks option. Off by default.
   property bool intermediateScales: false
+  // Persisted per-monitor color/HDR choices, keyed by monitor fingerprint.
+  // Monitors absent from this map remain unmanaged (zero extra fields in Lua).
+  property var displayColorPrefs: ({})
   // True while a display tile is being dragged. Suppresses the physical
   // identify overlay during the drag so Quickshell does not create/destroy
   // Wayland PanelWindows mid-gesture (which segfaults in QWaylandWindow::setGeometry).
@@ -472,26 +471,6 @@ Item {
     workspaceWidgetSyncTimer.restart()
   }
 
-  function setMissionControl(on) {
-    root.missionControlEnabled = on
-    root.missionControlBusy = false
-    root.missionControlError = ""
-    root.savePrefs()
-  }
-
-  function syncMissionControlAnimation() {
-    // The native overview is rendered by MissionControl.qml; no compositor
-    // plugin or external reload is required when animation settings change.
-  }
-
-  function missionControlParseOutput(raw) {
-    var lines = String(raw || "").trim().split("\n")
-    for (var i = lines.length - 1; i >= 0; i--) {
-      try { return JSON.parse(lines[i]) } catch (error) {}
-    }
-    return null
-  }
-
   function displayParse(text) {
     try { return JSON.parse(String(text || "")) } catch (e) { return null }
   }
@@ -596,6 +575,227 @@ Item {
     displayUpdate("disabled", !displaySelected.disabled)
   }
 
+  function displaySelectedKey() {
+    if (!displaySelected) return ""
+    return String(displaySelected.fingerprint || displaySelected.name || "")
+  }
+
+  function displaySelectedCm() {
+    if (!displaySelected) return "srgb"
+    if (DisplayModel.isValidCmPreset(displaySelected.cm)) return displaySelected.cm
+    if (displaySelected.color && DisplayModel.isValidCmPreset(displaySelected.color.preset))
+      return displaySelected.color.preset
+    return "srgb"
+  }
+
+  function displaySelectedBitdepth() {
+    if (!displaySelected) return 8
+    if (Number(displaySelected.bitdepth) === 10 || Number(displaySelected.bitdepth) === 8)
+      return Number(displaySelected.bitdepth)
+    if (displaySelected.color && Number(displaySelected.color.bitdepth) === 10) return 10
+    return 8
+  }
+
+  function displaySelectedSdrBrightness() {
+    if (!displaySelected) return 1.0
+    if (displaySelected.sdrBrightness !== undefined) return Number(displaySelected.sdrBrightness)
+    if (displaySelected.color && displaySelected.color.sdrBrightness !== undefined)
+      return Number(displaySelected.color.sdrBrightness)
+    return 1.0
+  }
+
+  function displaySelectedSdrSaturation() {
+    if (!displaySelected) return 1.0
+    if (displaySelected.sdrSaturation !== undefined) return Number(displaySelected.sdrSaturation)
+    if (displaySelected.color && displaySelected.color.sdrSaturation !== undefined)
+      return Number(displaySelected.color.sdrSaturation)
+    return 1.0
+  }
+
+  function displaySelectedSdrEotf() {
+    if (!displaySelected) return "default"
+    return DisplayModel.isValidSdrEotf(displaySelected.sdrEotf) ? displaySelected.sdrEotf : "default"
+  }
+
+  function displaySelectedHdrOn() {
+    return DisplayModel.isHdrPreset(displaySelectedCm())
+  }
+
+  function displaySelectedCanHdr() {
+    return !!(displaySelected && displaySelected.caps && displaySelected.caps.hdr === true)
+  }
+
+  function displaySelectedCapsKnown() {
+    return !!(displaySelected && displaySelected.caps && displaySelected.caps.known === true)
+  }
+
+  function displaySelectedIsInternal() {
+    return !!(displaySelected && /^eDP-/i.test(String(displaySelected.name || "")))
+  }
+
+  function displayBaseCmFor(d) {
+    if (!d) return "srgb"
+    var key = String(d.fingerprint || d.name || "")
+    var savedEntry = key && root.displayColorPrefs ? root.displayColorPrefs[key] : null
+    if (savedEntry && DisplayModel.isValidCmPreset(savedEntry.baseCm)) return savedEntry.baseCm
+    if (d.baseCm && DisplayModel.isValidCmPreset(d.baseCm)) return d.baseCm
+    if (d.color && DisplayModel.isValidCmPreset(d.color.preset) && !DisplayModel.isHdrPreset(d.color.preset))
+      return d.color.preset
+    return "srgb"
+  }
+
+  function displaySetHdr(on, forced) {
+    if (!displaySelected || displayAwaitingConfirmation) return
+    var copy = DisplayModel.clone(displays)
+    var d = copy[displaySelectedIndex]
+    var baseCm = root.displayBaseCmFor(d)
+    d.baseCm = baseCm
+    if (on) {
+      d.cm = DisplayModel.isHdrPreset(d.cm) ? d.cm : "hdr"
+      d.bitdepth = 10
+      if (d.sdrBrightness === undefined) d.sdrBrightness = 1.2
+      if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
+      if (!d.sdrEotf) d.sdrEotf = "gamma22"
+      if (forced) {
+        d.supportsHdr = 1
+        d.supportsWideColor = 1
+      } else {
+        delete d.supportsHdr
+        delete d.supportsWideColor
+      }
+    } else {
+      d.cm = baseCm
+      d.bitdepth = 8
+      delete d.sdrBrightness
+      delete d.sdrSaturation
+      delete d.sdrEotf
+      delete d.supportsHdr
+      delete d.supportsWideColor
+    }
+    displays = copy
+    root.displayApplyPreview()
+  }
+
+  function displaySetColorProfile(preset) {
+    if (!displaySelected || displayAwaitingConfirmation || !DisplayModel.isValidCmPreset(preset)) return
+    var copy = DisplayModel.clone(displays)
+    var d = copy[displaySelectedIndex]
+    d.baseCm = root.displayBaseCmFor(d)
+    d.cm = preset
+    if (DisplayModel.isHdrPreset(preset) || preset === "wide") {
+      d.bitdepth = 10
+      if (DisplayModel.isHdrPreset(preset)) {
+        if (d.sdrBrightness === undefined) d.sdrBrightness = 1.2
+        if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
+        if (!d.sdrEotf) d.sdrEotf = "gamma22"
+      }
+    } else if (d.bitdepth !== 8 && d.bitdepth !== 10) {
+      d.bitdepth = root.displaySelectedBitdepth()
+    }
+    if (!DisplayModel.isHdrPreset(preset)) {
+      delete d.sdrBrightness
+      delete d.sdrSaturation
+      delete d.sdrEotf
+      delete d.supportsHdr
+      delete d.supportsWideColor
+    }
+    displays = copy
+    root.displayApplyPreview()
+  }
+
+  function displaySetBitdepth(depth) {
+    if (!displaySelected || displayAwaitingConfirmation) return
+    var bd = Number(depth) === 10 ? 10 : 8
+    var copy = DisplayModel.clone(displays)
+    var d = copy[displaySelectedIndex]
+    d.baseCm = root.displayBaseCmFor(d)
+    if (!DisplayModel.isValidCmPreset(d.cm)) d.cm = root.displaySelectedCm()
+    if (bd === 8 && (DisplayModel.isHdrPreset(d.cm) || d.cm === "wide")) return
+    d.bitdepth = bd
+    displays = copy
+    root.displayApplyPreview()
+  }
+
+  function displaySetSdrEotf(eotf) {
+    if (!displaySelected || displayAwaitingConfirmation || !DisplayModel.isValidSdrEotf(eotf)) return
+    var copy = DisplayModel.clone(displays)
+    var d = copy[displaySelectedIndex]
+    if (!DisplayModel.isHdrPreset(d.cm)) return
+    if (eotf === "default") delete d.sdrEotf
+    else d.sdrEotf = eotf
+    displays = copy
+    root.displayApplyInstant()
+  }
+
+  function displayStageSdr(key, val) {
+    if (!displaySelected || displayAwaitingConfirmation) return
+    var copy = DisplayModel.clone(displays)
+    var d = copy[displaySelectedIndex]
+    if (!DisplayModel.isHdrPreset(d.cm)) return
+    d[key] = DisplayModel.round2(val, 1.0)
+    displays = copy
+    displaySdrApplyTimer.restart()
+  }
+
+  function displayResetColor() {
+    if (!displaySelected || displayAwaitingConfirmation) return
+    var copy = DisplayModel.clone(displays)
+    var d = copy[displaySelectedIndex]
+    var baseCm = root.displayBaseCmFor(d)
+    var key = String(d.fingerprint || d.name || "")
+    var nextStore = DisplayModel.clone(root.displayColorPrefs || {})
+    delete nextStore[key]
+    if (d.name) delete nextStore[d.name]
+    root.displayColorPrefs = nextStore
+    // Send explicit baseCm / 8-bit so live Hyprland (and Apple wide-gamut.lua)
+    // leaves HDR immediately, while clearing the prefs store so future syncs
+    // leave the monitor unmanaged once confirmed.
+    d.cm = baseCm
+    d.bitdepth = 8
+    delete d.sdrBrightness
+    delete d.sdrSaturation
+    delete d.sdrEotf
+    delete d.supportsHdr
+    delete d.supportsWideColor
+    d._resetColorAfterKeep = true
+    displays = copy
+    root.displayApplyPreview()
+  }
+
+  function syncDisplayColorPrefsFromDisplays(list) {
+    var next = DisplayModel.clone(root.displayColorPrefs || {})
+    var rows = list || []
+    for (var i = 0; i < rows.length; i++) {
+      var d = rows[i]
+      if (!d || !d.name || WorkspaceModel.isVirtualDisplay(d)) continue
+      var key = String(d.fingerprint || d.name)
+      if (d._resetColorAfterKeep) {
+        delete next[key]
+        delete next[d.name]
+        delete d.cm
+        delete d.bitdepth
+        delete d.sdrBrightness
+        delete d.sdrSaturation
+        delete d.sdrEotf
+        delete d.supportsHdr
+        delete d.supportsWideColor
+        delete d.baseCm
+        delete d._resetColorAfterKeep
+        continue
+      }
+      var entry = DisplayModel.extractColorEntry(d, root.displayBaseCmFor(d))
+      if (entry) next[key] = entry
+    }
+    root.displayColorPrefs = next
+  }
+
+  Timer {
+    id: displaySdrApplyTimer
+    interval: 220
+    repeat: false
+    onTriggered: root.displayApplyInstant()
+  }
+
   function displayApplyPreview() {
     console.warn("[CP] displayApplyPreview called, awaiting=" + root.displayAwaitingConfirmation + " applying=" + root.displayApplying + " valid=" + root.displayValidLayout)
     // Never start a new preview while one is already awaiting confirmation:
@@ -689,9 +889,11 @@ Item {
     displayConfirmationTimer.stop()
     root.displayAwaitingConfirmation = false
     displayConfirm()
+    root.syncDisplayColorPrefsFromDisplays(displays)
     saved.displays = DisplayModel.clone(displays)
     displayConfirmedState = DisplayModel.clone(displays)
     saveActiveProfileDisplayMap()
+    writeLua()
     savePrefs()
     if (root.hyprReloadPending) {
       root.hyprReloadPending = false
@@ -1030,9 +1232,10 @@ Item {
         var mode = JSON.stringify(String(d.mode || "preferred").replace(/Hz$/, ""))
         var position = JSON.stringify(Math.round(Number(d.x) || 0) + "x" + Math.round(Number(d.y) || 0))
         var mirror = d.mirror ? ", mirror = " + JSON.stringify(d.mirror) : ""
+        var colorSuffix = DisplayModel.monitorColorSuffix(d)
         L.push("hl.monitor({ output = " + output + ", mode = " + mode
           + ", position = " + position + ", scale = " + (Number(d.scale) || 1)
-          + ", transform = " + (Number(d.transform) || 0) + mirror + " })")
+          + ", transform = " + (Number(d.transform) || 0) + mirror + colorSuffix + " })")
       }
     }
 
@@ -1051,10 +1254,6 @@ Item {
           + '", default = ' + (wr.default ? "true" : "false") + ', persistent = true })')
       }
     }
-    // QuickView is a standalone overlay, so the shortcut works even while the
-    // settings window is closed. The helper starts its renderer on demand.
-    L.push('hl.unbind("SUPER + SHIFT + up")')
-    L.push('hl.bind("SUPER + SHIFT + up", hl.dsp.exec_cmd("bash ' + root.binDir + '/quickview-toggle.sh"))')
     // 3-finger swipe switches workspaces. We OWN this gesture (the toggle is in
     // this panel) and invert it when natural scrolling is on, so the swipe feels
     // consistent with the rest of the trackpad. Hyprland cannot unbind gestures,
@@ -1115,7 +1314,7 @@ Item {
     Quickshell.execDetached(["bash", "-lc",
       "python3 '" + root.binDir + "/sync-gestures-file.py' " +
       "--enabled " + enabled + " --left '" + leftTarget + "' --right '" + rightTarget
-        + "' --quickview '" + root.binDir + "/quickview-toggle.sh' --no-reload"])
+        + "' --no-reload"])
       }
 
   function syncTrackpadGestures() {
@@ -1705,7 +1904,6 @@ Item {
     statusMessage = root.t(root.uiLang, "wsSlide") + " · " + (on ? "on" : "off")
     writeLua()
     syncTimer.restart()
-    root.syncMissionControlAnimation()
   }
 
   function applyKbLayout(layout) {
@@ -1882,7 +2080,7 @@ Item {
       var d = list[i]
       if (!d || !d.name || WorkspaceModel.isVirtualDisplay(d)) continue
       var identity = String(d.fingerprint || d.name)
-      map[identity] = {
+      var entry = {
         name: d.name,
         fingerprint: identity,
         scale: Number(d.scale) || 1,
@@ -1893,6 +2091,17 @@ Item {
         disabled: !!d.disabled,
         mirror: d.mirror || ""
       }
+      var colorEntry = DisplayModel.extractColorEntry(d, root.displayBaseCmFor(d))
+      if (colorEntry) {
+        if (colorEntry.cm) entry.cm = colorEntry.cm
+        if (colorEntry.bitdepth) entry.bitdepth = colorEntry.bitdepth
+        if (colorEntry.sdrBrightness !== undefined) entry.sdrBrightness = colorEntry.sdrBrightness
+        if (colorEntry.sdrSaturation !== undefined) entry.sdrSaturation = colorEntry.sdrSaturation
+        if (colorEntry.sdrEotf) entry.sdrEotf = colorEntry.sdrEotf
+        if (colorEntry.supportsHdr) entry.supportsHdr = colorEntry.supportsHdr
+        if (colorEntry.supportsWideColor) entry.supportsWideColor = colorEntry.supportsWideColor
+      }
+      map[identity] = entry
     }
     return map
   }
@@ -2047,6 +2256,16 @@ Item {
       if (saved.y !== undefined && Number(saved.y) !== Number(d.y)) { d.y = Number(saved.y); changed = true }
       if (saved.transform !== undefined && Number(saved.transform) !== Number(d.transform)) { d.transform = Number(saved.transform); changed = true }
       if (saved.mirror !== undefined && String(saved.mirror || "") !== String(d.mirror || "")) { d.mirror = saved.mirror || ""; changed = true }
+      var savedColor = DisplayModel.sanitizeColorEntry(saved)
+      if (savedColor) {
+        if (savedColor.cm && savedColor.cm !== d.cm) { d.cm = savedColor.cm; changed = true }
+        if (savedColor.bitdepth && savedColor.bitdepth !== d.bitdepth) { d.bitdepth = savedColor.bitdepth; changed = true }
+        if (savedColor.sdrBrightness !== undefined && savedColor.sdrBrightness !== d.sdrBrightness) { d.sdrBrightness = savedColor.sdrBrightness; changed = true }
+        if (savedColor.sdrSaturation !== undefined && savedColor.sdrSaturation !== d.sdrSaturation) { d.sdrSaturation = savedColor.sdrSaturation; changed = true }
+        if (savedColor.sdrEotf && savedColor.sdrEotf !== d.sdrEotf) { d.sdrEotf = savedColor.sdrEotf; changed = true }
+        if (savedColor.supportsHdr) { d.supportsHdr = 1; d.supportsWideColor = 1; changed = true }
+        else if (savedColor.supportsWideColor) { d.supportsWideColor = 1; changed = true }
+      }
     }
     if (!changed) return
     if (!root.intermediateScales && DisplayModel.hasNonExactScale(copy)) {
@@ -2054,6 +2273,7 @@ Item {
       root.saved.intermediateScales = true
       root.hyprSet("debug", "disable_scale_checks", "true")
     }
+    root.syncDisplayColorPrefsFromDisplays(copy)
     root.displays = copy
     root.saved.displays = DisplayModel.clone(copy)
     root.displayApplyInstant()
@@ -2337,11 +2557,19 @@ Item {
       workspaceIndicatorPadding = Math.max(0, Math.min(4,
         d.workspaceIndicatorPadding === undefined ? 4 : Math.round(Number(d.workspaceIndicatorPadding))))
       workspaceNumeralStyle = WorkspaceModel.normalizeNumeralStyle(d.workspaceNumeralStyle)
-      missionControlEnabled = d.missionControlEnabled === true
       devMode = d.devMode === true
       omabridgeOn = d.omabridgeOn === true
       intermediateScales = d.intermediateScales === true
       saved.intermediateScales = intermediateScales
+      var loadedColor = {}
+      if (d.displayColor && typeof d.displayColor === "object") {
+        for (var dck in d.displayColor) {
+          if (!d.displayColor.hasOwnProperty(dck)) continue
+          var cleanDc = DisplayModel.sanitizeColorEntry(d.displayColor[dck])
+          if (cleanDc) loadedColor[dck] = cleanDc
+        }
+      }
+      displayColorPrefs = loadedColor
       taskManagerOffered = d.taskManagerOffered === true
       trackpadFeelConfigured = d.trackpadFeelConfigured === true
       saved.trackpadFeelConfigured = trackpadFeelConfigured
@@ -2431,10 +2659,10 @@ Item {
       workspaceIndicatorMode: workspaceIndicatorMode,
       workspaceIndicatorPadding: workspaceIndicatorPadding,
       workspaceNumeralStyle: workspaceNumeralStyle,
-      missionControlEnabled: missionControlEnabled,
       devMode: devMode,
       omabridgeOn: omabridgeOn,
       intermediateScales: intermediateScales,
+      displayColor: displayColorPrefs,
       taskManagerOffered: taskManagerOffered,
       trackpadFeelConfigured: trackpadFeelConfigured,
       scrollFeelConfigured: scrollFeelConfigured,
@@ -2830,6 +3058,7 @@ Item {
             parsed = sane
             root.displays = sane
           }
+          parsed = DisplayModel.mergeColor(parsed, root.displayColorPrefs)
           // Do NOT overwrite root.displays with the live state while a display
           // change the user just made is still settling. A periodic refresh that
           // reads the state a moment before Hyprland adopted the new scale (or
@@ -3023,6 +3252,7 @@ Item {
         // Keep would save the OLD value and the change would appear to "revert".
         // root.displays already holds the new scale (set by applyDisplayScale /
         // applyDisplayMap before the apply), so just persist it.
+        root.syncDisplayColorPrefsFromDisplays(root.displays)
         root.saved.displays = DisplayModel.clone(root.displays)
         root.displayConfirmedState = DisplayModel.clone(root.displays)
         root.saveActiveProfileDisplayMap()
@@ -5015,6 +5245,218 @@ Item {
           }
         }
 
+        // Color & HDR section: per-monitor HDR on capable displays, wide-gamut
+        // Display P3 / EDID / 10-bit controls on panels without kernel HDR.
+        Column {
+          visible: root.displaySelected !== null && !root.displaySelected.disabled && !root.displaySelected.mirror
+          width: parent.width
+          spacing: Style.space(8)
+
+          PanelSeparator { foreground: root.fg }
+
+          RowLayout {
+            width: parent.width
+            spacing: Style.space(8)
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              text: root.t(root.uiLang, "displayColorSection")
+              color: Qt.darker(root.fg, 1.4)
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+            Text {
+              textFormat: Text.PlainText
+              text: {
+                if (!root.displaySelected || !root.displaySelected.color) return ""
+                var p = root.displaySelected.color.preset || root.displaySelectedCm()
+                var f = root.displaySelected.color.format || ""
+                var bd = root.displaySelected.color.bitdepth || root.displaySelectedBitdepth()
+                return f ? p + " · " + f + " (" + bd + "-bit)" : p + " (" + bd + "-bit)"
+              }
+              color: Qt.alpha(root.fg, 0.72)
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+            Button {
+              visible: root.displaySelected !== null && DisplayModel.isColorManaged(root.displaySelected)
+              text: root.t(root.uiLang, "colorResetDefault")
+              foreground: root.fg
+              fontFamily: root.fontFamily
+              bordered: true
+              enabled: !root.displayAwaitingConfirmation
+              onClicked: root.displayResetColor()
+            }
+          }
+
+          ToggleRow {
+            visible: root.displaySelectedCanHdr()
+            separator: false
+            topPadding: Style.space(2)
+            bottomPadding: Style.space(4)
+            label: root.t(root.uiLang, "hdrToggle")
+            description: root.t(root.uiLang, "hdrToggleHint")
+            checked: root.displaySelectedHdrOn()
+            enabled: !root.displayAwaitingConfirmation
+            foreground: root.fg
+            accent: Color.accent
+            fontFamily: root.fontFamily
+            onClicked: root.displaySetHdr(!root.displaySelectedHdrOn(), false)
+          }
+
+          Text {
+            visible: !root.displaySelectedCanHdr()
+            width: parent.width
+            textFormat: Text.PlainText
+            text: !root.displaySelectedCapsKnown()
+              ? root.t(root.uiLang, "hdrNotReported")
+              : (root.displaySelectedIsInternal() && root.displaySelected && root.displaySelected.caps && root.displaySelected.caps.chroma
+                 ? root.t(root.uiLang, "hdrInternalAppleNote")
+                 : root.t(root.uiLang, "hdrUnsupported"))
+            color: Qt.alpha(root.fg, 0.68)
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.WordWrap
+          }
+
+          GridLayout {
+            visible: root.displaySelectedHdrOn()
+            width: parent.width
+            columns: 2
+            columnSpacing: Style.space(10)
+            rowSpacing: Style.space(8)
+
+            Dropdown {
+              Layout.fillWidth: true
+              label: root.t(root.uiLang, "hdrMode")
+              foreground: root.fg; fontFamily: root.fontFamily
+              options: [
+                { value: "hdr", label: root.t(root.uiLang, "hdrModeStandard") },
+                { value: "hdredid", label: root.t(root.uiLang, "hdrModeEdid") }
+              ]
+              value: root.displaySelectedCm() === "hdredid" ? "hdredid" : "hdr"
+              enabled: !root.displayAwaitingConfirmation
+              onChanged: function(v) { if (!root.displayAwaitingConfirmation) root.displaySetColorProfile(v) }
+            }
+
+            Dropdown {
+              Layout.fillWidth: true
+              label: root.t(root.uiLang, "sdrToneCurve")
+              foreground: root.fg; fontFamily: root.fontFamily
+              options: [
+                { value: "gamma22", label: root.t(root.uiLang, "sdrEotfGamma22") },
+                { value: "default", label: root.t(root.uiLang, "sdrEotfDefault") },
+                { value: "srgb", label: root.t(root.uiLang, "sdrEotfSrgb") }
+              ]
+              value: root.displaySelectedSdrEotf()
+              enabled: !root.displayAwaitingConfirmation
+              onChanged: function(v) { if (!root.displayAwaitingConfirmation) root.displaySetSdrEotf(v) }
+            }
+          }
+
+          SliderRow {
+            visible: root.displaySelectedHdrOn()
+            separator: false
+            label: root.t(root.uiLang, "sdrBrightness")
+            from: 0.5
+            to: 2.0
+            stepSize: 0.05
+            decimals: 2
+            value: root.displaySelectedSdrBrightness()
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            enabled: !root.displayAwaitingConfirmation
+            onMoved: root.displayStageSdr("sdrBrightness", value)
+          }
+
+          SliderRow {
+            visible: root.displaySelectedHdrOn()
+            separator: false
+            label: root.t(root.uiLang, "sdrSaturation")
+            from: 0.5
+            to: 1.5
+            stepSize: 0.05
+            decimals: 2
+            value: root.displaySelectedSdrSaturation()
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            enabled: !root.displayAwaitingConfirmation
+            onMoved: root.displayStageSdr("sdrSaturation", value)
+          }
+
+          Text {
+            visible: root.displaySelectedHdrOn() && root.displaySelected && root.displaySelected.color && Number(root.displaySelected.color.bitdepth) < 10
+            width: parent.width
+            textFormat: Text.PlainText
+            text: root.t(root.uiLang, "hdrBitdepthFallback")
+            color: Color.urgent
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.WordWrap
+          }
+
+          GridLayout {
+            visible: !root.displaySelectedHdrOn()
+            width: parent.width
+            columns: 2
+            columnSpacing: Style.space(10)
+            rowSpacing: Style.space(8)
+
+            Dropdown {
+              Layout.fillWidth: true
+              label: root.t(root.uiLang, "colorProfile")
+              foreground: root.fg; fontFamily: root.fontFamily
+              options: root.displaySelectedIsInternal()
+                ? [
+                    { value: "edid", label: root.t(root.uiLang, "colorProfileNative") },
+                    { value: "dp3", label: root.t(root.uiLang, "colorProfileP3") },
+                    { value: "srgb", label: root.t(root.uiLang, "colorProfileSrgb") },
+                    { value: "auto", label: root.t(root.uiLang, "colorProfileAuto") }
+                  ]
+                : [
+                    { value: "auto", label: root.t(root.uiLang, "colorProfileAuto") },
+                    { value: "edid", label: root.t(root.uiLang, "colorProfileNative") },
+                    { value: "dp3", label: root.t(root.uiLang, "colorProfileP3") },
+                    { value: "srgb", label: root.t(root.uiLang, "colorProfileSrgb") },
+                    { value: "dcip3", label: root.t(root.uiLang, "colorProfileDciP3") },
+                    { value: "adobe", label: root.t(root.uiLang, "colorProfileAdobe") },
+                    { value: "wide", label: root.t(root.uiLang, "colorProfileWide") }
+                  ]
+              value: root.displaySelectedCm()
+              enabled: !root.displayAwaitingConfirmation
+              onChanged: function(v) { if (!root.displayAwaitingConfirmation) root.displaySetColorProfile(v) }
+            }
+
+            Dropdown {
+              Layout.fillWidth: true
+              label: root.t(root.uiLang, "colorDepth")
+              foreground: root.fg; fontFamily: root.fontFamily
+              options: [
+                { value: "8", label: root.t(root.uiLang, "colorDepth8") },
+                { value: "10", label: root.t(root.uiLang, "colorDepth10") }
+              ]
+              value: String(root.displaySelectedBitdepth())
+              enabled: !root.displayAwaitingConfirmation && root.displaySelectedCm() !== "wide"
+              onChanged: function(v) { if (!root.displayAwaitingConfirmation) root.displaySetBitdepth(Number(v)) }
+            }
+          }
+
+          ToggleRow {
+            visible: root.devMode && !root.displaySelectedCanHdr() && !root.displaySelectedIsInternal()
+            separator: false
+            topPadding: Style.space(2)
+            bottomPadding: Style.space(2)
+            label: root.t(root.uiLang, "forceHdr")
+            description: root.t(root.uiLang, "forceHdrHint")
+            foreground: Color.urgent
+            checked: root.displaySelectedHdrOn() && root.displaySelected && Number(root.displaySelected.supportsHdr) === 1
+            enabled: !root.displayAwaitingConfirmation
+            fontFamily: root.fontFamily
+            onClicked: root.displaySetHdr(!(root.displaySelectedHdrOn() && root.displaySelected && Number(root.displaySelected.supportsHdr) === 1), true)
+          }
+        }
+
         RowLayout {
           visible: root.displaySelected !== null
           width: parent.width
@@ -5190,37 +5632,6 @@ Item {
 
         ToggleRow {
           separator: false
-          label: root.missionControlBusy ? root.t(root.uiLang, "missionControlInstalling") : root.t(root.uiLang, "missionControl")
-          visible: root.devMode
-          foreground: Color.urgent
-          checked: root.missionControlEnabled
-          enabled: !root.missionControlBusy
-          onClicked: root.setMissionControl(!root.missionControlEnabled)
-        }
-
-        Text {
-          visible: root.devMode
-          width: parent.width
-          text: root.t(root.uiLang, "missionControlHint")
-          color: Qt.darker(root.fg, 1.35)
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.caption
-          wrapMode: Text.WordWrap
-          bottomPadding: Style.space(6)
-        }
-
-        Text {
-          visible: root.devMode && root.missionControlError !== ""
-          width: parent.width
-          text: root.missionControlError
-          color: Color.urgent
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.caption
-          wrapMode: Text.WordWrap
-          bottomPadding: Style.space(6)
-        }
-
-        ToggleRow {
           label: root.t(root.uiLang, "browserCloseTab")
           visible: root.devMode
           foreground: Color.urgent

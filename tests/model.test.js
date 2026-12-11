@@ -209,6 +209,44 @@ assert.strictEqual(snappedExact[1].scale, 1.25, "exact external scale is untouch
 assert.strictEqual(snappedExact[1].x, 3648 + 1728, "adjacent display reflows flush after snap")
 assert.strictEqual(context.hasNonExactScale(snappedExact), false)
 
+// Color & HDR helpers: unmanaged monitors emit no suffix; managed HDR rows
+// enforce 10-bit and canonical Lua field order; SDR tweaks do not trigger 15s
+// preview confirmation while cm/bitdepth transitions do.
+assert.strictEqual(context.monitorColorSuffix({ name: "eDP-1", mode: "3456x2234@120", scale: 2, transform: 0 }), "")
+assert.strictEqual(
+  context.monitorColorSuffix({ name: "HDMI-A-1", cm: "hdr", bitdepth: 8, sdrBrightness: 1.20, sdrSaturation: 1.00, sdrEotf: "gamma22" }),
+  ', bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1, sdr_eotf = "gamma22"'
+)
+assert.strictEqual(
+  context.monitorColorSuffix({ name: "eDP-1", cm: "dp3", bitdepth: 10, sdrBrightness: 1.4 }),
+  ', bitdepth = 10, cm = "dp3"',
+  "non-HDR presets omit sdr* fields"
+)
+assert.strictEqual(
+  context.monitorColorSuffix({ name: "DP-1", cm: "hdr", bitdepth: 10, supportsHdr: 1 }),
+  ', bitdepth = 10, cm = "hdr", supports_wide_color = 1, supports_hdr = 1'
+)
+var hdrBase = [{ name: "HDMI-A-1", mode: "2560x1440@75", transform: 0, x: 0, y: 0, scale: 1.25, color: { preset: "srgb", bitdepth: 8 } }]
+assert.strictEqual(
+  context.requiresConfirmation([{ name: "HDMI-A-1", mode: "2560x1440@75", transform: 0, x: 0, y: 0, scale: 1.25, cm: "hdr", bitdepth: 10 }], hdrBase),
+  true,
+  "switching to HDR requires 15s confirmation"
+)
+var hdrActive = [{ name: "HDMI-A-1", mode: "2560x1440@75", transform: 0, x: 0, y: 0, scale: 1.25, cm: "hdr", bitdepth: 10, sdrBrightness: 1.2, sdrSaturation: 1.0 }]
+assert.strictEqual(
+  context.requiresConfirmation([{ name: "HDMI-A-1", mode: "2560x1440@75", transform: 0, x: 0, y: 0, scale: 1.25, cm: "hdr", bitdepth: 10, sdrBrightness: 1.5, sdrSaturation: 1.1 }], hdrActive),
+  false,
+  "SDR brightness/saturation tweaks apply immediately without 15s confirmation"
+)
+var mergedColor = context.mergeColor(
+  [{ name: "HDMI-A-1", fingerprint: "LG|HDR|1", mode: "2560x1440@75", scale: 1.25 }],
+  { "LG|HDR|1": { cm: "hdr", bitdepth: 10, sdrBrightness: 1.25, sdrSaturation: 1.05, sdrEotf: "gamma22", baseCm: "srgb" } }
+)
+assert.strictEqual(mergedColor[0].cm, "hdr")
+assert.strictEqual(mergedColor[0].bitdepth, 10)
+assert.strictEqual(mergedColor[0].sdrBrightness, 1.25)
+assert.strictEqual(mergedColor[0].baseCm, "srgb")
+
 // Keep root and desktop copies of DisplayModel.js identical.
 assert.strictEqual(
   fs.readFileSync(path.join(__dirname, "../DisplayModel.js"), "utf8"),

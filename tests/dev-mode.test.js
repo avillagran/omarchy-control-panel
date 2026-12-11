@@ -15,8 +15,8 @@ assert.match(core, /label: root\.t\(root\.uiLang, "browserCloseTab"\)[\s\S]*visi
   'SUPER+W must stay hidden outside Dev mode');
 assert.match(core, /label: root\.t\(root\.uiLang, "browserRefresh"\)[\s\S]*visible:\s*root\.devMode/,
   'SUPER+R must stay hidden outside Dev mode');
-assert.match(core, /label: root\.missionControlBusy[^\n]*\n\s*visible:\s*root\.devMode/,
-  'unfinished QuickView must stay hidden outside Dev mode');
+assert.doesNotMatch(core, /quickview|MissionControl|missionControlEnabled/,
+  'QuickView must stay removed in favor of Omarchy-wm');
 assert.match(core, /label:\s*"Dev mode"[\s\S]*foreground:\s*Color\.urgent/,
   'Dev mode control must be highlighted in red');
 assert.match(shell, /id: devBadge\s*visible: navButton\.modelData\.devOnly\s*[\s\S]*?text: "DEV"/,
