@@ -383,6 +383,29 @@ apply_config() {
   fi
   rm -f "$state_root/last-fallback.txt"
 
+  # Aquamarine modesets to a new resolution BEFORE shrinking the swapchain from
+  # XR30 (10-bit) back to XR24 (8-bit). On bandwidth-limited HDMI links (e.g.
+  # 2560x1440@75Hz > 310 MHz TMDS at 10-bit), trying to leave 10-bit and raise
+  # resolution in a single hl.monitor() fails -EINVAL and stays stuck at 1080p.
+  # Drop to 8-bit on the current live mode first so max_bpc/XR24 settles before
+  # requesting the higher mode.
+  local drop_10bit_rows
+  drop_10bit_rows=$(jq -cn --argjson requested "$config" --argjson live "$live" '
+    def dims: (.mode // "") | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@(?<r>[0-9.]+)");
+    [ $requested[] as $want
+      | select($want.disabled != true)
+      | ($want.bitdepth // $want.revertColor.bitdepth // null) as $want_bd
+      | select($want_bd == 8)
+      | ($live | map(select(.name == $want.name)) | first // null) as $got
+      | select($got != null and $got.disabled != true and ($got.color.bitdepth // 8) == 10)
+      | ($want | dims) as $wm | ($got | dims) as $gm
+      | select($wm != null and $gm != null and ($wm.w != $gm.w or $wm.h != $gm.h or (($wm.r | tonumber) - ($gm.r | tonumber) | fabs) > 0.25))
+      | $want + { mode: $got.mode, x: $got.x, y: $got.y, scale: $got.scale, transform: $got.transform }
+    ]')
+  if [[ -n $drop_10bit_rows && $drop_10bit_rows != "[]" ]]; then
+    apply_rows "$drop_10bit_rows" 0.35
+  fi
+
   local scaled_names_json scaled_count
   scaled_names_json=$(jq -c '[.[] | select(.__priority == 1) | .name]' <<<"$changed")
   scaled_count=$(jq 'length' <<<"$scaled_names_json")
