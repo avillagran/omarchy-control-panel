@@ -199,7 +199,10 @@ Item {
           function selectCurrent() {
             if (currentIndex < 0 || currentIndex >= root.options.length) return
             var v = root.optionValue(root.options[currentIndex])
-            root.value = v
+            // Do NOT assign `root.value = v` here: writing directly to `value`
+            // permanently destroys the caller's declarative QML binding, freezing
+            // the dropdown on stale values across monitor switches, reverts, and
+            // live state refreshes. Callers update their model in `onChanged`.
             root.changed(v)
             popup.close()
           }

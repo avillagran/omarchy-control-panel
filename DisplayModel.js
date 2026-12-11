@@ -114,17 +114,38 @@ function mergeColor(displays, colorStore) {
     var key = d.fingerprint || d.name
     var raw = (key && store[key]) || (d.name && store[d.name]) || null
     var clean = sanitizeColorEntry(raw)
-    if (!clean) continue
-    if (clean.cm) d.cm = clean.cm
-    if (clean.bitdepth) d.bitdepth = clean.bitdepth
-    if (clean.sdrBrightness !== undefined) d.sdrBrightness = clean.sdrBrightness
-    if (clean.sdrSaturation !== undefined) d.sdrSaturation = clean.sdrSaturation
-    if (clean.sdrMaxLuminance !== undefined) d.sdrMaxLuminance = clean.sdrMaxLuminance
-    if (clean.sdrEotf) d.sdrEotf = clean.sdrEotf
-    if (clean.supportsHdr) d.supportsHdr = clean.supportsHdr
-    if (clean.supportsWideColor) d.supportsWideColor = clean.supportsWideColor
-    if (clean.baseCm) d.baseCm = clean.baseCm
-    if (clean.preHdrMode) d.preHdrMode = clean.preHdrMode
+    var live = d.color && typeof d.color === "object" ? d.color : null
+    var liveCm = live && isValidCmPreset(live.preset) ? live.preset : ""
+    var liveBd = live && (Number(live.bitdepth) === 10 || Number(live.bitdepth) === 8)
+      ? Number(live.bitdepth) : 0
+    var liveIsHdr = !!(liveCm && isHdrPreset(liveCm))
+    if (!clean && !liveIsHdr) continue
+    // Live compositor state is authoritative whenever present so external
+    // changes (hyprctl, mode fallbacks, reverts) appear immediately instead of
+    // being masked by stale saved preferences.
+    var effCm = liveCm || (clean && clean.cm) || ""
+    var effBd = liveBd || (clean && clean.bitdepth) || 0
+    if (effCm) d.cm = effCm
+    if (effBd) d.bitdepth = effBd
+    if (effCm && isHdrPreset(effCm)) {
+      if (live && live.sdrBrightness !== undefined)
+        d.sdrBrightness = round2(clamp(live.sdrBrightness, 0.5, 2.0, 1.0), 1.0)
+      else if (clean && clean.sdrBrightness !== undefined)
+        d.sdrBrightness = clean.sdrBrightness
+      if (live && live.sdrSaturation !== undefined)
+        d.sdrSaturation = round2(clamp(live.sdrSaturation, 0.5, 1.5, 1.0), 1.0)
+      else if (clean && clean.sdrSaturation !== undefined)
+        d.sdrSaturation = clean.sdrSaturation
+      if (live && live.sdrMaxLuminance !== undefined)
+        d.sdrMaxLuminance = Math.round(clamp(live.sdrMaxLuminance, 80, 400, 80))
+      else if (clean && clean.sdrMaxLuminance !== undefined)
+        d.sdrMaxLuminance = clean.sdrMaxLuminance
+      if (clean && clean.sdrEotf) d.sdrEotf = clean.sdrEotf
+      if (clean && clean.supportsHdr) d.supportsHdr = clean.supportsHdr
+      if (clean && clean.supportsWideColor) d.supportsWideColor = clean.supportsWideColor
+    }
+    if (clean && clean.baseCm) d.baseCm = clean.baseCm
+    if (clean && clean.preHdrMode) d.preHdrMode = clean.preHdrMode
   }
   return copy
 }

@@ -309,9 +309,19 @@ Item {
   }
   onCurrentTabChanged: {
     if (currentTab === 1) readTooltips()
-    if (currentTab === 2) readDisplayBrightness()
+    if (currentTab === 2) {
+      root.displayRefresh()
+      readDisplayBrightness()
+    } else if (root.opened && !readProc.running) {
+      readProc.running = true
+    }
   }
-  onOpenedChanged: if (opened && currentTab === 2) readDisplayBrightness()
+  onOpenedChanged: {
+    if (opened && currentTab === 2) {
+      root.displayRefresh()
+      readDisplayBrightness()
+    }
+  }
 
   // APFS (Extras): driver presence + detected partitions.
   property bool apfsInstalled: false
@@ -557,22 +567,28 @@ Item {
     if (!displaySelected) return
     var copy = DisplayModel.clone(displays)
     var newMode = DisplayModel.nearestMode(displaySelected.modes, value, DisplayModel.refresh(displaySelected.mode))
+    if (DisplayModel.canonicalMode(newMode) === DisplayModel.canonicalMode(displaySelected.mode)) return
     copy[displaySelectedIndex].mode = newMode
     if (!root.intermediateScales) {
       copy[displaySelectedIndex].scale = DisplayModel.nearestScale(newMode, copy[displaySelectedIndex].scale, false)
     }
     copy = DisplayModel.reflowAroundSelected(copy, displaySelectedIndex)
     displays = copy
+    root.displayApplyChanges()
   }
 
   function displaySetRefresh(value) {
     if (!displaySelected) return
-    displayUpdate("mode", DisplayModel.nearestMode(displaySelected.modes, DisplayModel.resolution(displaySelected.mode), value))
+    var newMode = DisplayModel.nearestMode(displaySelected.modes, DisplayModel.resolution(displaySelected.mode), value)
+    if (DisplayModel.canonicalMode(newMode) === DisplayModel.canonicalMode(displaySelected.mode)) return
+    displayUpdate("mode", newMode)
+    root.displayApplyChanges()
   }
 
   function displayToggleEnabled() {
     if (!displaySelected || (!displaySelected.disabled && displayActiveCount <= 1)) return
     displayUpdate("disabled", !displaySelected.disabled)
+    root.displayApplyChanges()
   }
 
   function displaySelectedKey() {
@@ -778,6 +794,7 @@ Item {
     root.saveActiveProfileDisplayMap()
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   function displayStageSdr(key, val) {
@@ -897,13 +914,35 @@ Item {
     displayApplyChanges()
   }
 
-  // Clears displayApplyPending a few seconds after an instant apply so the
-  // periodic refresh resumes tracking the live layout (needed for hotplug).
+  // Clears displayApplyPending a few seconds after an instant apply and
+  // re-reads live Hyprland state so any compositor-side quantization or color
+  // adjustment is reflected in the UI.
   Timer {
     id: applySettleTimer
-    interval: 3000
+    interval: 2000
     repeat: false
-    onTriggered: root.displayApplyPending = false
+    onTriggered: {
+      root.displayApplyPending = false
+      root.displayRefresh()
+    }
+  }
+
+  // Keep Displays controls synced with external Hyprland changes (hyprctl,
+  // brightness keys, hotplug) while the tab is open and idle.
+  Timer {
+    id: displayLiveSyncTimer
+    interval: 2500
+    repeat: true
+    running: root.opened && root.currentTab === 2
+      && !root.displayApplying
+      && !root.displayAwaitingConfirmation
+      && !root.displayApplyPending
+      && !root.displayDragging
+      && !displaySdrApplyTimer.running
+    onTriggered: {
+      root.displayRefresh()
+      root.readDisplayBrightness()
+    }
   }
 
   function displayConfirm() {
@@ -1504,6 +1543,7 @@ Item {
     root.pointerFeelDirty = false
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   // Immediate live apply + persist (profile apply / restore path).
@@ -1584,6 +1624,7 @@ Item {
     root.pointerFeelDirty = false
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   function setDisableWhileTyping(on) {
@@ -1596,6 +1637,7 @@ Item {
       "hl.config({ input = { touchpad = { disable_while_typing = " + (on ? "true" : "false") + " } } })"])
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   // ---- Scroll feel (DEV: touchpad scroll acceleration + coast) ------------
@@ -1896,6 +1938,7 @@ Item {
       "hl.config({ input = { touchpad = { clickfinger_behavior = " + (on ? "true" : "false") + " } } })"])
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   function advancePracticeTarget() {
@@ -2345,6 +2388,7 @@ Item {
     root.displayApplyInstant()
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   Timer {
@@ -2480,6 +2524,7 @@ Item {
     root.saved.displays = DisplayModel.clone(copy)
     root.writeLua()
     root.savePrefs()
+    syncTimer.restart()
   }
 
   function createProfile(name) {
@@ -2856,6 +2901,7 @@ Item {
       "echo APFSD=$(pacman -Qq linux-apfs-rw-dkms >/dev/null 2>&1 && echo yes || echo no); " +
       "echo DTERM=$(omarchy-default-terminal 2>/dev/null); " +
       "echo KITTY=$(command -v kitty >/dev/null 2>&1 && echo yes || echo no); " +
+      "echo DSC=$(hyprctl getoption debug:disable_scale_checks -j 2>/dev/null | jq -r 'if .bool != null then .bool else (.int == 1) end'); " +
       "echo FSIZE=$(sed -n 's/^base-size *= *//p' \"$HOME/.config/omarchy/shell.toml\" 2>/dev/null | head -1)"]
     stdout: StdioCollector {
       waitForEnd: true
@@ -2887,6 +2933,11 @@ Item {
           else if (k === "KITTY") root.kittyInstalled = v === "yes"
           else if (k === "INERTIA") root.inertiaOn = v === "true"
           else if (k === "DTERM" && v !== "") root.defaultTerm = v
+          else if (k === "DSC" && (v === "true" || v === "false")) {
+            var dscOn = v === "true"
+            root.intermediateScales = dscOn
+            root.saved.intermediateScales = dscOn
+          }
           else if (k === "FSIZE") { var fs = parseInt(v, 10); if (!isNaN(fs) && fs > 0) { root.fontBaseSize = fs; root.saved.fontBaseSize = fs } }
         }
         root.readProcDone = true
@@ -3125,6 +3176,28 @@ Item {
             root.displays = sane
           }
           parsed = DisplayModel.mergeColor(parsed, root.displayColorPrefs)
+          if (root.displayAwaitingConfirmation && root.displays && root.displays.length) {
+            // Preserve staged fields Hyprland does not report back (sdrEotf,
+            // preHdrMode, baseCm, force flags, reset sentinel) while updating
+            // every live field (mode, scale, color preset/format/nits) to match
+            // what the compositor actually negotiated during preview.
+            var stagedByName = {}
+            for (var si = 0; si < root.displays.length; si++) {
+              if (root.displays[si] && root.displays[si].name) stagedByName[root.displays[si].name] = root.displays[si]
+            }
+            for (var sj = 0; sj < parsed.length; sj++) {
+              var st = stagedByName[parsed[sj].name]
+              if (!st) continue
+              if (st.baseCm) parsed[sj].baseCm = st.baseCm
+              if (st.preHdrMode) parsed[sj].preHdrMode = st.preHdrMode
+              if (st._resetColorAfterKeep) parsed[sj]._resetColorAfterKeep = true
+              if (DisplayModel.isHdrPreset(parsed[sj].cm)) {
+                if (st.sdrEotf) parsed[sj].sdrEotf = st.sdrEotf
+                if (st.supportsHdr) parsed[sj].supportsHdr = st.supportsHdr
+                if (st.supportsWideColor) parsed[sj].supportsWideColor = st.supportsWideColor
+              }
+            }
+          }
           // Do NOT overwrite root.displays with the live state while a display
           // change the user just made is still settling. A periodic refresh that
           // reads the state a moment before Hyprland adopted the new scale (or
@@ -3133,8 +3206,20 @@ Item {
           // the OLD scale and the change would "revert". While displayApplyPending
           // is true we keep root.displays as the user set it; the live state is
           // still used for displayKnownNames / saved.displays bookkeeping below.
-          if (!root.displayApplyPending) {
+          if (!root.displayApplyPending && !root.displayDragging) {
+            var prevName = root.displaySelected ? root.displaySelected.name : ""
             root.displays = parsed
+            if (parsed.length > 0) {
+              var keptIdx = -1
+              if (prevName) {
+                for (var pi = 0; pi < parsed.length; pi++) {
+                  if (parsed[pi].name === prevName) { keptIdx = pi; break }
+                }
+              }
+              root.displaySelectedIndex = keptIdx >= 0 ? keptIdx : 0
+            } else {
+              root.displaySelectedIndex = 0
+            }
             if (!root.displayApplying && !root.displayAwaitingConfirmation)
               root.displayConfirmedState = DisplayModel.clone(parsed)
           }
@@ -3277,10 +3362,15 @@ Item {
         var result = root.displayParse(displayApplyOutput.text)
         root.displayAwaitingConfirmation = true
         root.displaySecondsRemaining = result && result.timeout ? Number(result.timeout) : 15
-        root.displayStatusMessage = result && result.modeFallback
+        var previewMsg = result && result.modeFallback
           ? "Keep these display settings? (" + String(result.modeFallback) + ")"
           : "Keep these display settings?"
+        root.displayStatusMessage = previewMsg
         displayConfirmationTimer.restart()
+        // Immediately re-read Hyprland's real negotiated state (mode, format,
+        // color preset, bitdepth) so dropdowns and status badges match reality
+        // during the Keep/Revert preview (including any 10-bit mode fallback).
+        root.displayRefresh(previewMsg)
         console.warn("[CP] displayApplyPreview ok, awaiting=true seconds=" + root.displaySecondsRemaining)
       } else {
         root.displayRefresh(root.displayProcessError(displayApplyError.text, "Preview failed; the previous layout was restored"))
@@ -3297,7 +3387,7 @@ Item {
       if (exitCode === 0) {
         root.displayAwaitingConfirmation = false
         displayConfirmationTimer.stop()
-        root.displayStatusMessage = "Display settings kept and saved for this session"
+        root.displayRefresh("Display settings kept and saved for this session")
       } else {
         root.displayStatusMessage = root.displayProcessError(displayConfirmError.text, "Could not confirm display settings; automatic rollback is still active")
       }
@@ -3624,7 +3714,7 @@ Item {
           label: root.t(root.uiLang, "sysLanguage")
           placeholderText: root.t(root.uiLang, "sysLanguage") + "…"
           options: root.localeOptions
-          value: root.currentLocale
+          value: root.pendingInstall !== "" ? root.pendingInstall : root.currentLocale
           onChanged: function(v) {
             var opt = null
             for (var i = 0; i < root.localeOptions.length; i++) {
@@ -5225,7 +5315,12 @@ Item {
             options: [{value:"0",label:root.t(root.uiLang, "landscape")},{value:"1",label:root.t(root.uiLang, "portrait")},{value:"2",label:root.t(root.uiLang, "landscapeFlipped")},{value:"3",label:root.t(root.uiLang, "portraitFlipped")}]
             value: root.displaySelected ? String(root.displaySelected.transform) : "0"
             enabled: !root.displayAwaitingConfirmation
-            onChanged: function(value) { if (!root.displayAwaitingConfirmation) root.displayUpdate("transform", Number(value)) }
+            onChanged: function(value) {
+              if (!root.displayAwaitingConfirmation && root.displaySelected && Number(root.displaySelected.transform) !== Number(value)) {
+                root.displayUpdate("transform", Number(value))
+                root.displayApplyChanges()
+              }
+            }
           }
         }
 
@@ -5552,7 +5647,12 @@ Item {
             options: [{value:"",label:root.t(root.uiLang, "extendDesktop")}].concat(root.displays.filter(function(d){return root.displaySelected && d.name !== root.displaySelected.name && !d.disabled}).map(function(d){return {value:d.name,label:root.t(root.uiLang, "duplicate") + " " + d.name}}))
             value: root.displaySelected ? root.displaySelected.mirror : ""
             enabled: !root.displayAwaitingConfirmation
-            onChanged: function(value) { if (!root.displayAwaitingConfirmation) root.displayUpdate("mirror", value) }
+            onChanged: function(value) {
+              if (!root.displayAwaitingConfirmation && root.displaySelected && String(root.displaySelected.mirror || "") !== String(value || "")) {
+                root.displayUpdate("mirror", value)
+                root.displayApplyChanges()
+              }
+            }
           }
           Button {
             Layout.alignment: Qt.AlignBottom

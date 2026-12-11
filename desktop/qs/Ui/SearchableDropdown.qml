@@ -267,7 +267,8 @@ Item {
               function selectCurrent() {
                 if (currentIndex < 0 || currentIndex >= root.filtered.length) return
                 var v = root.optionValue(root.filtered[currentIndex])
-                root.value = v
+                // Preserve the caller's declarative binding on `value` (same
+                // rule as Dropdown.qml and SliderRow.qml).
                 root.changed(v)
                 popup.close()
               }

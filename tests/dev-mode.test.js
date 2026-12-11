@@ -35,4 +35,11 @@ assert.match(core, /visible: root\.displaySelectedHdrOn\(\) && \(root\.devMode \
 assert.match(core, /var modeStr = DisplayModel\.canonicalMode\(d\.mode\)/,
   'displaySetSdrEotf must canonicalize monitor refresh rates');
 
+const dropdown = fs.readFileSync(path.join(__dirname, '../desktop/qs/Ui/Dropdown.qml'), 'utf8').replace(/\/\/.*/g, '');
+const searchableDropdown = fs.readFileSync(path.join(__dirname, '../desktop/qs/Ui/SearchableDropdown.qml'), 'utf8').replace(/\/\/.*/g, '');
+assert.doesNotMatch(dropdown, /\broot\.value\s*=/,
+  'Dropdown must never overwrite root.value and break caller QML bindings');
+assert.doesNotMatch(searchableDropdown, /\broot\.value\s*=/,
+  'SearchableDropdown must never overwrite root.value and break caller QML bindings');
+
 console.log('Dev mode visibility tests passed');

@@ -257,6 +257,36 @@ assert.strictEqual(mergedColor[0].sdrMaxLuminance, 220)
 assert.strictEqual(mergedColor[0].baseCm, "srgb")
 assert.strictEqual(mergedColor[0].preHdrMode, "2560x1440@74.96")
 
+// Live Hyprland state overrides stale displayColorPrefs, and externally
+// enabled HDR shows up immediately even with an empty prefs store.
+var liveWins = context.mergeColor(
+  [{
+    name: "HDMI-A-1",
+    fingerprint: "LG|HDR|1",
+    mode: "2560x1440@74.96",
+    scale: 1.25,
+    color: { preset: "hdr", format: "XRGB2101010", bitdepth: 10, sdrBrightness: 1, sdrSaturation: 1, sdrMaxLuminance: 200 }
+  }],
+  { "LG|HDR|1": { cm: "hdredid", bitdepth: 10, sdrBrightness: 1.4, sdrMaxLuminance: 120, sdrEotf: "gamma22", baseCm: "srgb" } }
+)
+assert.strictEqual(liveWins[0].cm, "hdr", "live preset wins over stale prefs")
+assert.strictEqual(liveWins[0].sdrBrightness, 1, "live sdrBrightness wins over stale prefs")
+assert.strictEqual(liveWins[0].sdrMaxLuminance, 200, "live sdrMaxLuminance wins over stale prefs")
+assert.strictEqual(liveWins[0].sdrEotf, "gamma22", "non-reported sdrEotf still carries from prefs")
+
+var externalHdr = context.mergeColor(
+  [{
+    name: "HDMI-A-1",
+    fingerprint: "LG|HDR|1",
+    mode: "2560x1440@74.96",
+    scale: 1.25,
+    color: { preset: "hdr", format: "XRGB2101010", bitdepth: 10, sdrBrightness: 1, sdrSaturation: 1, sdrMaxLuminance: 180 }
+  }],
+  {}
+)
+assert.strictEqual(externalHdr[0].cm, "hdr", "externally enabled HDR surfaces in UI")
+assert.strictEqual(externalHdr[0].sdrMaxLuminance, 180)
+
 // Keep root and desktop copies of DisplayModel.js identical.
 assert.strictEqual(
   fs.readFileSync(path.join(__dirname, "../DisplayModel.js"), "utf8"),
