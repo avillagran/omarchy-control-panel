@@ -338,10 +338,9 @@ apply_config() {
                     or (($want.bitdepth // $want.revertColor.bitdepth) != null and ($want.bitdepth // $want.revertColor.bitdepth) != ($got.color.bitdepth // 8))
                     or ((($want.cm // $want.revertColor.cm // "") | test("^(hdr|hdredid)$")) and (
                          (($want.sdrBrightness // $want.revertColor.sdrBrightness) != null and ((($want.sdrBrightness // $want.revertColor.sdrBrightness) - ($got.color.sdrBrightness // 1)) | fabs) > 0.005)
-                         or (($want.sdrSaturation // $want.revertColor.sdrSaturation) != null and ((($want.sdrSaturation // $want.revertColor.sdrSaturation) - ($got.color.sdrSaturation // 1)) | fabs) > 0.005)
-                         or ($want.sdrEotf != null)))
-                    or (($want.supportsHdr // 0) == 1)
-                    or (($want.supportsWideColor // 0) == 1)))
+                         or (($want.sdrSaturation // $want.revertColor.sdrSaturation) != null and ((($want.sdrSaturation // $want.revertColor.sdrSaturation) - ($got.color.sdrSaturation // 1)) | fabs) > 0.005)))
+                    or (($want.supportsHdr // 0) == 1 and ($got.color.preset // "") != ($want.cm // ""))
+                    or (($want.supportsWideColor // 0) == 1 and ($got.color.preset // "") != ($want.cm // ""))))
             then
             {
               want: ($want + { __priority: (

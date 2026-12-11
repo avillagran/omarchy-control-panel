@@ -653,9 +653,8 @@ Item {
     if (on) {
       d.cm = DisplayModel.isHdrPreset(d.cm) ? d.cm : "hdr"
       d.bitdepth = 10
-      if (d.sdrBrightness === undefined) d.sdrBrightness = 1.2
+      if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
       if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
-      if (!d.sdrEotf) d.sdrEotf = "gamma22"
       if (forced) {
         d.supportsHdr = 1
         d.supportsWideColor = 1
@@ -685,9 +684,8 @@ Item {
     if (DisplayModel.isHdrPreset(preset) || preset === "wide") {
       d.bitdepth = 10
       if (DisplayModel.isHdrPreset(preset)) {
-        if (d.sdrBrightness === undefined) d.sdrBrightness = 1.2
+        if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
         if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
-        if (!d.sdrEotf) d.sdrEotf = "gamma22"
       }
     } else if (d.bitdepth !== 8 && d.bitdepth !== 10) {
       d.bitdepth = root.displaySelectedBitdepth()
@@ -724,7 +722,25 @@ Item {
     if (eotf === "default") delete d.sdrEotf
     else d.sdrEotf = eotf
     displays = copy
-    root.displayApplyInstant()
+    // Apply sdr_eotf live directly (hyprctl monitors -j does not expose
+    // sdr_eotf, so display-manager's diff would otherwise skip a pure EOTF
+    // change).
+    var suffix = DisplayModel.monitorColorSuffix(d)
+    var modeStr = String(d.mode || "preferred").replace(/Hz$/, "")
+    var posStr = Math.round(Number(d.x) || 0) + "x" + Math.round(Number(d.y) || 0)
+    var mirrorStr = d.mirror ? ", mirror = " + JSON.stringify(d.mirror) : ""
+    Quickshell.execDetached(["hyprctl", "eval",
+      "hl.monitor({ output = " + JSON.stringify(d.name)
+      + ", mode = " + JSON.stringify(modeStr)
+      + ", position = " + JSON.stringify(posStr)
+      + ", scale = " + (Number(d.scale) || 1)
+      + ", transform = " + (Number(d.transform) || 0)
+      + mirrorStr + suffix + " })"])
+    root.syncDisplayColorPrefsFromDisplays(displays)
+    root.saved.displays = DisplayModel.clone(displays)
+    root.saveActiveProfileDisplayMap()
+    root.writeLua()
+    root.savePrefs()
   }
 
   function displayStageSdr(key, val) {
