@@ -15,6 +15,7 @@ BarWidget {
 
   readonly property string binPath: Qt.resolvedUrl("bin/toggle-desktop.sh").toString().replace("file://", "")
   readonly property string superWBindPath: Qt.resolvedUrl("bin/apply-superw-bind").toString().replace("file://", "")
+  readonly property string superRBindPath: Qt.resolvedUrl("bin/apply-superr-bind").toString().replace("file://", "")
   readonly property string scrollFeelPath: Qt.resolvedUrl("bin/apply-scroll-feel").toString().replace("file://", "")
   readonly property string deviceRulesPath: Qt.resolvedUrl("bin/apply-device-rules").toString().replace("file://", "")
   readonly property string inertiaWatchPath: Qt.resolvedUrl("bin/inertia-watch").toString().replace("file://", "")
@@ -37,6 +38,7 @@ BarWidget {
   // Hyprland reload or another component resets the live values.
   function ensurePersistentState() {
     Quickshell.execDetached(["bash", root.superWBindPath])
+    Quickshell.execDetached(["bash", root.superRBindPath])
     Quickshell.execDetached(["bash", root.scrollFeelPath])
   }
   Component.onCompleted: {

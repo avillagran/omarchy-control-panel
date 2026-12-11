@@ -5,6 +5,7 @@ const path = require('node:path');
 const core = fs.readFileSync(path.join(__dirname, '../desktop/Core.qml'), 'utf8');
 const barWidget = fs.readFileSync(path.join(__dirname, '../BarWidget.qml'), 'utf8');
 const superWStartup = fs.readFileSync(path.join(__dirname, '../bin/apply-superw-bind'), 'utf8');
+const superRStartup = fs.readFileSync(path.join(__dirname, '../bin/apply-superr-bind'), 'utf8');
 const loadProfiles = core.match(/function loadProfilesFromText\(raw\) \{([\s\S]*?)\n  \}\n\n  function saveProfiles/);
 assert.ok(loadProfiles, 'profile loader must exist');
 assert.match(core, /var list = root\.displays && root\.displays\.length \? root\.displays : root\.saved\.displays/,
@@ -55,6 +56,16 @@ assert.match(barWidget, /onScreenTopologyChanged[\s\S]*displaySyncTimer\.restart
   'monitor hotplug must resync workspaces while the Control Panel window is closed');
 assert.match(superWStartup, /control-panel-prefs\.json[\s\S]*browserCloseTab/,
   'the startup installer must read the persisted browser-tab preference');
+assert.match(superRStartup, /win\.tags[\s\S]*?chromium-based-browser[\s\S]*?firefox-based-browser/,
+  'SUPER+R must use Omarchy browser tags instead of depending only on a class field');
+assert.match(superRStartup, /hl\.dsp\.send_key_state\(\{ mods = "CTRL", key = "R", state = "down" \}\)[\s\S]*?state = "up"/,
+  'browser SUPER+R must deliver native Ctrl+R key states');
+assert.match(superRStartup, /hl\.unbind\("SUPER \+ R"\); hl\.bind\("SUPER \+ R", function\(\) end\); hl\.bind\("SUPER \+ R"/,
+  'SUPER+R must consume press/repeat events before handling the release');
+assert.match(superRStartup, /control-panel-prefs\.json[\s\S]*browserRefresh/,
+  'the SUPER+R startup installer must read the persisted browser-refresh preference');
+assert.match(barWidget, /apply-superr-bind[\s\S]*Component\.onCompleted:\s*\{?\s*root\.ensurePersistentState\(\)/,
+  'the always-running bar widget must maintain SUPER+R without opening the panel');
 assert.doesNotMatch(core, /id:\s*applyOnLoadTimer[\s\S]*?onTriggered:\s*\{[\s\S]*?applySuperWBind\(\)/,
   'the panel must not bind before asynchronous preferences have loaded');
 
@@ -71,6 +82,8 @@ const loadPrefs = core.match(/function loadPrefs\(raw\) \{([\s\S]*?)\n  \}\n\n  
 assert.ok(loadPrefs, 'preferences loader must exist');
 assert.match(loadPrefs[1], /applySuperWBind\(\)/,
   'loading persisted preferences must synchronize the live SUPER+W bind');
+assert.match(loadPrefs[1], /applySuperRBind\(\)/,
+  'loading persisted preferences must synchronize the live SUPER+R bind');
 assert.doesNotMatch(loadPrefs[1], /root\.refresh\(\)/,
   'loading preferences must not race the persisted-settings replay');
 assert.match(core, /if \(root\.workspaceTopology !== ""\)\s*workspaceTopologyTimer\.restart\(\)/,

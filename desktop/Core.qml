@@ -234,6 +234,7 @@ Item {
   property var allMiceNames: []
   property bool middleBtnOff: false
   property bool browserCloseTabOn: true
+  property bool browserRefreshOn: false
   property string defaultTerm: ""
   property string pluginDir: Qt.resolvedUrl(".").toString().replace("file://", "")
   readonly property string binDir: Quickshell.shellDir + "/../bin"
@@ -926,6 +927,7 @@ Item {
     swipeEmpty: true,
     tapToClick: false,
     browserCloseTab: true,
+    browserRefresh: false,
     middleButtonScreenshotOff: false,
     inertia: false,
     inertiaMouse: false,
@@ -1772,6 +1774,11 @@ Item {
       saved.browserCloseTab ? "true" : "false"])
   }
 
+  function applySuperRBind() {
+    Quickshell.execDetached(["bash", root.binDir + "/apply-superr-bind",
+      saved.browserRefresh ? "true" : "false"])
+  }
+
   function setBrowserCloseTab(on) {
     browserCloseTabOn = on
     saved.browserCloseTab = on
@@ -1779,6 +1786,15 @@ Item {
     writeLua()
     root.applySuperWBind()
         statusMessage = "SUPER+W navegadores · " + (on ? "pestaña" : "ventana")
+  }
+
+  function setBrowserRefresh(on) {
+    browserRefreshOn = on
+    saved.browserRefresh = on
+    savePrefs()
+    writeLua()
+    root.applySuperRBind()
+    statusMessage = "SUPER+R · " + (on ? "on" : "off")
   }
 
   // Profiles: save/apply named sets of control-panel settings.
@@ -1810,6 +1826,7 @@ Item {
           inertia: false,
           fontBaseSize: 12,
           browserCloseTab: true,
+          browserRefresh: false,
           wsAnimation: false,
           animations: true,
           flatAccel: false,
@@ -1841,6 +1858,7 @@ Item {
           inertia: true,
           fontBaseSize: 24,
           browserCloseTab: true,
+          browserRefresh: false,
           wsAnimation: true,
           animations: true,
           flatAccel: false,
@@ -1927,6 +1945,7 @@ Item {
       inertia: saved.inertia,
       fontBaseSize: saved.fontBaseSize,
       browserCloseTab: saved.browserCloseTab,
+      browserRefresh: saved.browserRefresh,
       wsAnimation: saved.wsAnimation,
       animations: saved.animations,
       flatAccel: saved.flatAccel,
@@ -2098,6 +2117,11 @@ Item {
     if (s.browserCloseTab !== undefined) {
       root.browserCloseTabOn = s.browserCloseTab
       root.saved.browserCloseTab = s.browserCloseTab
+    }
+    if (s.browserRefresh !== undefined) {
+      root.browserRefreshOn = s.browserRefresh
+      root.saved.browserRefresh = s.browserRefresh
+      root.applySuperRBind()
     }
     if (s.wsAnimation !== undefined) root.animSet(s.wsAnimation)
     if (s.animations !== undefined) root.applyAnimations(s.animations)
@@ -2360,12 +2384,15 @@ Item {
       if (d.swipeEmpty === undefined && swipe3On) Qt.callLater(function() { root.savePrefs(); root.syncGesturesFile() })
       saved.browserCloseTab = d.browserCloseTab === true
       browserCloseTabOn = saved.browserCloseTab
+      saved.browserRefresh = d.browserRefresh === true
+      browserRefreshOn = saved.browserRefresh
       saved.middleButtonScreenshotOff = d.middleButtonScreenshotOff === true
       middleBtnOff = saved.middleButtonScreenshotOff
       prefsLoaded = true
       // Preference loading is asynchronous. Bind only after it resolves so
       // startup never installs the object default and waits for a manual toggle.
       root.applySuperWBind()
+      root.applySuperRBind()
       // Rewrite once after loading to migrate older prefs files with the new
       // workspace-topology fields, without dropping any existing values.
       if (needsPrefsMigration) Qt.callLater(root.savePrefs)
@@ -2380,6 +2407,7 @@ Item {
     } catch (e) {
       prefsLoaded = true
       root.applySuperWBind()
+      root.applySuperRBind()
     }
   }
 
@@ -2395,6 +2423,7 @@ Item {
       naturalScroll: naturalScroll,
       tapToClick: tapToClick,
       browserCloseTab: browserCloseTabOn,
+      browserRefresh: browserRefreshOn,
       middleButtonScreenshotOff: middleBtnOff,
       singleMonitorWorkspaces: singleMonitorWorkspaces,
       multiMonitorWorkspaces: multiMonitorWorkspaces,
@@ -5197,6 +5226,13 @@ Item {
           foreground: Color.urgent
           checked: root.browserCloseTabOn
           onClicked: { root.setBrowserCloseTab(!root.browserCloseTabOn) }
+        }
+        ToggleRow {
+          label: root.t(root.uiLang, "browserRefresh")
+          visible: root.devMode
+          foreground: Color.urgent
+          checked: root.browserRefreshOn
+          onClicked: { root.setBrowserRefresh(!root.browserRefreshOn) }
         }
         PanelSeparator { foreground: root.fg }
 
