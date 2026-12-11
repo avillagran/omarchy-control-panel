@@ -214,8 +214,16 @@ assert.strictEqual(context.hasNonExactScale(snappedExact), false)
 // preview confirmation while cm/bitdepth transitions do.
 assert.strictEqual(context.monitorColorSuffix({ name: "eDP-1", mode: "3456x2234@120", scale: 2, transform: 0 }), "")
 assert.strictEqual(
-  context.monitorColorSuffix({ name: "HDMI-A-1", cm: "hdr", bitdepth: 8, sdrBrightness: 1.20, sdrSaturation: 1.00, sdrEotf: "gamma22" }),
-  ', bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1, sdr_eotf = "gamma22"'
+  context.monitorColorSuffix({ name: "HDMI-A-1", cm: "hdr", bitdepth: 8, sdrBrightness: 1.20, sdrSaturation: 1.00, sdrMaxLuminance: 200, sdrEotf: "gamma22" }),
+  ', bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1, sdr_max_luminance = 200, sdr_eotf = "gamma22"'
+)
+assert.strictEqual(
+  context.hasHdrDisplay([{ name: "HDMI-A-1", cm: "hdr", disabled: false }]),
+  true
+)
+assert.strictEqual(
+  context.hasHdrDisplay([{ name: "HDMI-A-1", cm: "srgb", disabled: false }]),
+  false
 )
 assert.strictEqual(
   context.monitorColorSuffix({ name: "eDP-1", cm: "dp3", bitdepth: 10, sdrBrightness: 1.4 }),
@@ -240,12 +248,14 @@ assert.strictEqual(
 )
 var mergedColor = context.mergeColor(
   [{ name: "HDMI-A-1", fingerprint: "LG|HDR|1", mode: "2560x1440@75", scale: 1.25 }],
-  { "LG|HDR|1": { cm: "hdr", bitdepth: 10, sdrBrightness: 1.25, sdrSaturation: 1.05, sdrEotf: "gamma22", baseCm: "srgb" } }
+  { "LG|HDR|1": { cm: "hdr", bitdepth: 10, sdrBrightness: 1.25, sdrSaturation: 1.05, sdrMaxLuminance: 220, sdrEotf: "gamma22", baseCm: "srgb", preHdrMode: "2560x1440@74.96" } }
 )
 assert.strictEqual(mergedColor[0].cm, "hdr")
 assert.strictEqual(mergedColor[0].bitdepth, 10)
 assert.strictEqual(mergedColor[0].sdrBrightness, 1.25)
+assert.strictEqual(mergedColor[0].sdrMaxLuminance, 220)
 assert.strictEqual(mergedColor[0].baseCm, "srgb")
+assert.strictEqual(mergedColor[0].preHdrMode, "2560x1440@74.96")
 
 // Keep root and desktop copies of DisplayModel.js identical.
 assert.strictEqual(

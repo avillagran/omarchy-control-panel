@@ -48,6 +48,8 @@ DISPLAY_MARKER = "-- Display layout"
 WORKSPACE_MARKER = "-- Workspace distribution by monitor topology"
 SCALE_CHECKS_LINE = "hl.config({ debug = { disable_scale_checks = true } })"
 SCALE_CHECKS_PREFIX = "hl.config({ debug = { disable_scale_checks ="
+HDR_COPY_LINE = "hl.config({ render = { keep_unmodified_copy = 0 } })"
+HDR_COPY_PREFIX = "hl.config({ render = { keep_unmodified_copy ="
 
 
 def load_json(path):
@@ -111,7 +113,7 @@ def saved_entry(saved, display):
 
 VALID_CM_PRESETS = {"auto", "srgb", "edid", "dp3", "dcip3", "adobe", "wide", "hdr", "hdredid"}
 VALID_SDR_EOTF = {"default", "auto", "srgb", "gamma22", "gamma22force"}
-COLOR_KEYS = ("cm", "bitdepth", "sdrBrightness", "sdrSaturation", "sdrEotf", "supportsHdr", "supportsWideColor")
+COLOR_KEYS = ("cm", "bitdepth", "sdrBrightness", "sdrSaturation", "sdrMaxLuminance", "sdrEotf", "supportsHdr", "supportsWideColor")
 
 
 def format_color_number(value, low, high, fallback):
@@ -142,6 +144,9 @@ def color_lua_suffix(row):
             parts.append(f"sdrbrightness = {format_color_number(row.get('sdrBrightness'), 0.5, 2.0, 1.0)}")
         if row.get("sdrSaturation") is not None:
             parts.append(f"sdrsaturation = {format_color_number(row.get('sdrSaturation'), 0.5, 1.5, 1.0)}")
+        if row.get("sdrMaxLuminance") is not None:
+            sml = int(round(max(80.0, min(400.0, number(row.get("sdrMaxLuminance"), 80.0)))))
+            parts.append(f"sdr_max_luminance = {sml}")
         eotf = row.get("sdrEotf")
         if eotf in VALID_SDR_EOTF and eotf != "default":
             parts.append(f"sdr_eotf = {json.dumps(eotf)}")
@@ -368,11 +373,17 @@ def rewrite_lua(text, displays, plan, intermediate_scales=None):
     """Replace the generated display/workspace sections, keep everything else."""
     kept = []
     insert_at = None
+    has_hdr = any(
+        not row.get("disabled") and row.get("cm") in ("hdr", "hdredid")
+        for row in (displays or [])
+    )
     for line in text.splitlines():
         stripped = line.strip()
         is_scale_check = stripped.startswith(SCALE_CHECKS_PREFIX)
+        is_hdr_copy = stripped.startswith(HDR_COPY_PREFIX)
         if (stripped in (DISPLAY_MARKER, WORKSPACE_MARKER)
                 or stripped.startswith("hl.monitor(") or stripped.startswith("hl.workspace_rule(")
+                or is_hdr_copy
                 or (intermediate_scales is not None and is_scale_check)):
             if insert_at is None:
                 insert_at = len(kept)
@@ -384,6 +395,8 @@ def rewrite_lua(text, displays, plan, intermediate_scales=None):
     block = []
     if intermediate_scales is True:
         block.append(SCALE_CHECKS_LINE)
+    if has_hdr:
+        block.append(HDR_COPY_LINE)
     monitors = monitor_lines(displays)
     if monitors:
         block += [DISPLAY_MARKER] + monitors
@@ -435,6 +448,10 @@ def comparable(rows):
             if item["cm"] in ("hdr", "hdredid"):
                 item["sdrBrightness"] = round(number(row.get("sdrBrightness", live_color.get("sdrBrightness")), 1.0), 2)
                 item["sdrSaturation"] = round(number(row.get("sdrSaturation", live_color.get("sdrSaturation")), 1.0), 2)
+                if row.get("sdrMaxLuminance") is not None:
+                    item["sdrMaxLuminance"] = int(round(number(row.get("sdrMaxLuminance"), 80.0)))
+                elif live_color.get("sdrMaxLuminance") is not None:
+                    item["sdrMaxLuminance"] = int(round(number(live_color.get("sdrMaxLuminance"), 80.0)))
         out.append(item)
     return out
 
@@ -489,6 +506,7 @@ def sync(startup, paths, display_manager):
             proj["bitdepth"] = live_c.get("bitdepth")
             proj["sdrBrightness"] = live_c.get("sdrBrightness")
             proj["sdrSaturation"] = live_c.get("sdrSaturation")
+            proj["sdrMaxLuminance"] = live_c.get("sdrMaxLuminance")
         live_projected.append(proj)
     if comparable(wanted) != comparable(live_projected):
         cmd = [str(display_manager), "apply"]

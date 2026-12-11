@@ -167,6 +167,7 @@ validate_config() {
           and ((((.cm // "") | test("^(hdr|hdredid|wide)$")) | not) or (.bitdepth == 10))
           and (.sdrBrightness == null or ((.sdrBrightness | type) == "number" and .sdrBrightness >= 0.5 and .sdrBrightness <= 2.0))
           and (.sdrSaturation == null or ((.sdrSaturation | type) == "number" and .sdrSaturation >= 0.5 and .sdrSaturation <= 1.5))
+          and (.sdrMaxLuminance == null or ((.sdrMaxLuminance | type) == "number" and (.sdrMaxLuminance | floor) == .sdrMaxLuminance and .sdrMaxLuminance >= 80 and .sdrMaxLuminance <= 400))
           and (.sdrEotf == null or ((.sdrEotf | type) == "string" and (.sdrEotf | test("^(default|auto|srgb|gamma22|gamma22force)$"))))
           and (.supportsHdr == null or .supportsHdr == 0 or .supportsHdr == 1)
           and (.supportsWideColor == null or .supportsWideColor == 0 or .supportsWideColor == 1)
@@ -204,6 +205,7 @@ color_lua_suffix() {
     | (if $use_revert == 1 then (.bitdepth // .revertColor.bitdepth // null) else (.bitdepth // null) end) as $bd_raw
     | (if $use_revert == 1 then (.sdrBrightness // .revertColor.sdrBrightness // null) else (.sdrBrightness // null) end) as $sb
     | (if $use_revert == 1 then (.sdrSaturation // .revertColor.sdrSaturation // null) else (.sdrSaturation // null) end) as $ss
+    | (if $use_revert == 1 then (.sdrMaxLuminance // .revertColor.sdrMaxLuminance // null) else (.sdrMaxLuminance // null) end) as $sml
     | (.sdrEotf // null) as $eotf
     | (.supportsHdr // 0) as $sh
     | (.supportsWideColor // 0) as $sw
@@ -215,6 +217,7 @@ color_lua_suffix() {
         (if ($cm != null and ($cm | valid_cm)) then "cm = \($cm | @json)" else empty end),
         (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $sb != null) then "sdrbrightness = \($sb | r2)" else empty end),
         (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $ss != null) then "sdrsaturation = \($ss | r2)" else empty end),
+        (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $sml != null) then "sdr_max_luminance = \($sml | round)" else empty end),
         (if ($cm != null and ($cm | valid_cm) and ($cm | is_hdr) and $eotf != null and ($eotf | valid_eotf) and $eotf != "default") then "sdr_eotf = \($eotf | @json)" else empty end),
         (if ($sw == 1 or $sh == 1) then "supports_wide_color = 1" else empty end),
         (if ($sh == 1) then "supports_hdr = 1" else empty end)
@@ -338,7 +341,8 @@ apply_config() {
                     or (($want.bitdepth // $want.revertColor.bitdepth) != null and ($want.bitdepth // $want.revertColor.bitdepth) != ($got.color.bitdepth // 8))
                     or ((($want.cm // $want.revertColor.cm // "") | test("^(hdr|hdredid)$")) and (
                          (($want.sdrBrightness // $want.revertColor.sdrBrightness) != null and ((($want.sdrBrightness // $want.revertColor.sdrBrightness) - ($got.color.sdrBrightness // 1)) | fabs) > 0.005)
-                         or (($want.sdrSaturation // $want.revertColor.sdrSaturation) != null and ((($want.sdrSaturation // $want.revertColor.sdrSaturation) - ($got.color.sdrSaturation // 1)) | fabs) > 0.005)))
+                         or (($want.sdrSaturation // $want.revertColor.sdrSaturation) != null and ((($want.sdrSaturation // $want.revertColor.sdrSaturation) - ($got.color.sdrSaturation // 1)) | fabs) > 0.005)
+                         or (($want.sdrMaxLuminance // $want.revertColor.sdrMaxLuminance) != null and ((($want.sdrMaxLuminance // $want.revertColor.sdrMaxLuminance) - ($got.color.sdrMaxLuminance // 80)) | fabs) > 1)))
                     or (($want.supportsHdr // 0) == 1 and ($got.color.preset // "") != ($want.cm // ""))
                     or (($want.supportsWideColor // 0) == 1 and ($got.color.preset // "") != ($want.cm // ""))))
             then
@@ -366,6 +370,18 @@ apply_config() {
   elif [[ $scale_checks_mode == strict ]]; then
     hyprctl eval 'hl.config({ debug = { disable_scale_checks = false } })' >/dev/null 2>&1 || true
   fi
+
+  # In Hyprland 0.57+, render:keep_unmodified_copy = 2 (auto) allocates a
+  # permanent second FP16 MRT buffer on every HDR frame whenever SDR luminance,
+  # brightness, or saturation differs from defaults — even when not screen
+  # sharing. Setting it to 0 keeps screen-sharing copies on demand while
+  # eliminating the permanent double-render lag in HDR mode.
+  local has_hdr=0
+  if jq -e 'any(.[]; .disabled != true and ((.cm // "") | test("^(hdr|hdredid)$")))' <<<"$config" >/dev/null 2>&1; then
+    has_hdr=1
+    hyprctl eval 'hl.config({ render = { keep_unmodified_copy = 0 } })' >/dev/null 2>&1 || true
+  fi
+  rm -f "$state_root/last-fallback.txt"
 
   local scaled_names_json scaled_count
   scaled_names_json=$(jq -c '[.[] | select(.__priority == 1) | .name]' <<<"$changed")
@@ -437,6 +453,7 @@ apply_config() {
             elif ($want.cm != null and ($want.cm | test("^(hdr|hdredid)$")) and (
               ($want.sdrBrightness != null and (($got.color.sdrBrightness - $want.sdrBrightness) | fabs) > 0.03)
               or ($want.sdrSaturation != null and (($got.color.sdrSaturation - $want.sdrSaturation) | fabs) > 0.03)
+              or ($want.sdrMaxLuminance != null and (($got.color.sdrMaxLuminance - $want.sdrMaxLuminance) | fabs) > 2)
             )) then
               "color mode rejected for \($want.name): SDR levels did not apply"
             else empty end
@@ -445,9 +462,41 @@ apply_config() {
   '); then
     die "Could not verify the applied display configuration"
   fi
+  # When enabling 10-bit/HDR on a link with limited bandwidth (e.g. HDMI 2.0
+  # TMDS cap), DRM may negotiate HDR cleanly at a lower resolution/refresh than
+  # requested. Persist the negotiated live mode (so reloads do not re-trigger
+  # repeated failed atomic commits) and surface a clear fallback message
+  # instead of calling `hyprctl reload`.
+  local mode_fallback=""
+  if [[ -n $mismatch && $mismatch == *"stayed at"* && $has_hdr == 1 ]]; then
+    mode_fallback=$(jq -rn --argjson requested "$config" --argjson live "$live" '
+      def dimensions:
+        (.mode // "") | capture("^(?<width>[0-9]+)x(?<height>[0-9]+)@(?<refresh>[0-9.]+)");
+      first(
+        $requested[] as $want
+        | select($want.disabled != true and (($want.cm // "") | test("^(hdr|hdredid)$")))
+        | ($live | map(select(.name == $want.name)) | first // null) as $got
+        | select($got != null and $got.disabled != true and ($got.color.preset // "") == $want.cm)
+        | ($want | dimensions) as $mode
+        | select($got.width != ($mode.width | tonumber) or $got.height != ($mode.height | tonumber) or (($got.refresh - ($mode.refresh | tonumber)) | fabs) > 0.25)
+        | "\($want.name) switched to \($got.width)x\($got.height)@\((($got.refresh * 100 | round) / 100))Hz (10-bit bandwidth limit)"
+      ) // empty
+    ')
+    if [[ -n $mode_fallback ]]; then
+      config=$(jq -cn --argjson requested "$config" --argjson live "$live" '
+        $requested | map(. as $want
+          | ($live | map(select(.name == $want.name)) | first // null) as $got
+          | if ($want.disabled != true and (($want.cm // "") | test("^(hdr|hdredid)$")) and $got != null and $got.disabled != true and ($got.color.preset // "") == $want.cm) then
+              $want + { mode: $got.mode }
+            else $want end)')
+      printf '%s\n' "$mode_fallback" > "$state_root/last-fallback.txt"
+      persist_layout "$allow_intermediate" "$has_hdr"
+      return 0
+    fi
+  fi
   # Persist the desired layout first so a later reapplySaved() (the panel replays
   # this file) keeps the new arrangement instead of reverting it.
-  persist_layout "$allow_intermediate"
+  persist_layout "$allow_intermediate" "$has_hdr"
   # A monitor that should be enabled but is still reported disabled is not a
   # hard failure: Hyprland sometimes needs a full reload to power a previously
   # disabled output back on. The Lua file already reflects the enabled state, so
@@ -468,7 +517,7 @@ apply_config() {
 # we are rewriting is removed first (so a file without the "-- Display layout"
 # marker, or with stale duplicate rules, is corrected rather than appended to).
 persist_layout() {
-  local allow_intermediate=${1:-0}
+  local allow_intermediate=${1:-0} has_hdr=${2:-0}
   local lua="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/control-panel.lua"
   [[ -f "$lua" ]] || return 0
   local tmp names
@@ -481,10 +530,14 @@ persist_layout() {
   pat=$(printf '%s\n' "$names" | sed 's/[][\\.*^$/]/\\&/g' | paste -sd'|' -)
   grep -vE "^hl\.monitor\(\{ output = \"($pat)\"" "$lua" 2>/dev/null \
     | grep -v '^-- Display layout$' \
-    | grep -v '^hl\.config({ debug = { disable_scale_checks = ' >"$tmp" || true
+    | grep -v '^hl\.config({ debug = { disable_scale_checks = ' \
+    | grep -v '^hl\.config({ render = { keep_unmodified_copy = ' >"$tmp" || true
   {
     if [[ $allow_intermediate == 1 ]]; then
       echo "hl.config({ debug = { disable_scale_checks = true } })"
+    fi
+    if [[ $has_hdr == 1 ]]; then
+      echo "hl.config({ render = { keep_unmodified_copy = 0 } })"
     fi
     echo "-- Display layout"
     printf '%s\n' "$config" | jq -c '.[]' | while IFS= read -r d; do
@@ -589,7 +642,7 @@ preview() {
   # and what happened, even after a shell restart or log rotation.
   validate_config "$config"
   snapshot_tmp=$(mktemp "$state_root/pending.XXXXXX")
-  state | jq -c 'map(if (.color.preset // "") != "" then . + { revertColor: { cm: .color.preset, bitdepth: .color.bitdepth, sdrBrightness: .color.sdrBrightness, sdrSaturation: .color.sdrSaturation } } else . end)' >"$snapshot_tmp"
+  state | jq -c 'map(if (.color.preset // "") != "" then . + { revertColor: { cm: .color.preset, bitdepth: .color.bitdepth, sdrBrightness: .color.sdrBrightness, sdrSaturation: .color.sdrSaturation, sdrMaxLuminance: .color.sdrMaxLuminance } } else . end)' >"$snapshot_tmp"
   mv "$snapshot_tmp" "$pending_file"
   if ! apply_error=$(apply_config "$config" 2>&1); then
     local saved_mode=$scale_checks_mode snapshot
@@ -616,7 +669,14 @@ preview() {
     rm -f "$pending_file"
     die "Could not schedule automatic rollback: $schedule_error"
   fi
-  printf '{"ok":true,"timeout":15}\n'
+  if [[ -f "$state_root/last-fallback.txt" ]]; then
+    local fb
+    fb=$(<"$state_root/last-fallback.txt")
+    rm -f "$state_root/last-fallback.txt"
+    jq -cn --arg fb "$fb" '{ok:true, timeout:15, modeFallback:$fb}'
+  else
+    printf '{"ok":true,"timeout":15}\n'
+  fi
 }
 
 confirm() {

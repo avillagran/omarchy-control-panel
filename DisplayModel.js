@@ -74,6 +74,8 @@ function sanitizeColorEntry(entry) {
       out.sdrBrightness = round2(clamp(entry.sdrBrightness, 0.5, 2.0, 1.0), 1.0)
     if (entry.sdrSaturation !== undefined)
       out.sdrSaturation = round2(clamp(entry.sdrSaturation, 0.5, 1.5, 1.0), 1.0)
+    if (entry.sdrMaxLuminance !== undefined)
+      out.sdrMaxLuminance = Math.round(clamp(entry.sdrMaxLuminance, 80, 400, 80))
     if (isValidSdrEotf(entry.sdrEotf) && entry.sdrEotf !== "default")
       out.sdrEotf = entry.sdrEotf
   }
@@ -87,7 +89,15 @@ function sanitizeColorEntry(entry) {
   }
   if (!managed) return null
   if (isValidCmPreset(entry.baseCm)) out.baseCm = entry.baseCm
+  if (typeof entry.preHdrMode === "string" && modeParts(entry.preHdrMode))
+    out.preHdrMode = entry.preHdrMode
   return out
+}
+
+function hasHdrDisplay(displays) {
+  return (displays || []).some(function(d) {
+    return !!(d && !d.disabled && isValidCmPreset(d.cm) && isHdrPreset(d.cm))
+  })
 }
 
 function isColorManaged(d) {
@@ -109,10 +119,12 @@ function mergeColor(displays, colorStore) {
     if (clean.bitdepth) d.bitdepth = clean.bitdepth
     if (clean.sdrBrightness !== undefined) d.sdrBrightness = clean.sdrBrightness
     if (clean.sdrSaturation !== undefined) d.sdrSaturation = clean.sdrSaturation
+    if (clean.sdrMaxLuminance !== undefined) d.sdrMaxLuminance = clean.sdrMaxLuminance
     if (clean.sdrEotf) d.sdrEotf = clean.sdrEotf
     if (clean.supportsHdr) d.supportsHdr = clean.supportsHdr
     if (clean.supportsWideColor) d.supportsWideColor = clean.supportsWideColor
     if (clean.baseCm) d.baseCm = clean.baseCm
+    if (clean.preHdrMode) d.preHdrMode = clean.preHdrMode
   }
   return copy
 }
@@ -124,10 +136,12 @@ function extractColorEntry(display, fallbackBaseCm) {
     bitdepth: display.bitdepth,
     sdrBrightness: display.sdrBrightness,
     sdrSaturation: display.sdrSaturation,
+    sdrMaxLuminance: display.sdrMaxLuminance,
     sdrEotf: display.sdrEotf,
     supportsHdr: display.supportsHdr,
     supportsWideColor: display.supportsWideColor,
-    baseCm: display.baseCm || fallbackBaseCm || (display.color && display.color.preset) || "srgb"
+    baseCm: display.baseCm || fallbackBaseCm || (display.color && display.color.preset) || "srgb",
+    preHdrMode: display.preHdrMode
   })
 }
 
@@ -161,6 +175,8 @@ function monitorColorSuffix(d) {
       parts.push("sdrbrightness = " + round2(clamp(d.sdrBrightness, 0.5, 2.0, 1.0), 1.0))
     if (d.sdrSaturation !== undefined)
       parts.push("sdrsaturation = " + round2(clamp(d.sdrSaturation, 0.5, 1.5, 1.0), 1.0))
+    if (d.sdrMaxLuminance !== undefined)
+      parts.push("sdr_max_luminance = " + Math.round(clamp(d.sdrMaxLuminance, 80, 400, 80)))
     if (isValidSdrEotf(d.sdrEotf) && d.sdrEotf !== "default")
       parts.push("sdr_eotf = " + JSON.stringify(d.sdrEotf))
   }

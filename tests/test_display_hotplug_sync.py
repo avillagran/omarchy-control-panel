@@ -249,7 +249,7 @@ class DisplayHotplugSyncTests(unittest.TestCase):
              "transform": 0, "mirror": "", "disabled": False},
         ]
         color_store = {
-            "LG|HDR|2": {"cm": "hdr", "bitdepth": 10, "sdrBrightness": 1.20, "sdrSaturation": 1.00, "sdrEotf": "gamma22"}
+            "LG|HDR|2": {"cm": "hdr", "bitdepth": 10, "sdrBrightness": 1.20, "sdrSaturation": 1.00, "sdrMaxLuminance": 200, "sdrEotf": "gamma22"}
         }
         overlaid = module.overlay_color(displays, color_store)
         lines = module.monitor_lines(overlaid)
@@ -259,8 +259,13 @@ class DisplayHotplugSyncTests(unittest.TestCase):
         )
         self.assertEqual(
             lines[1],
-            'hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@74.96", position = "1728x0", scale = 1.25, transform = 0, bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1, sdr_eotf = "gamma22" })'
+            'hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@74.96", position = "1728x0", scale = 1.25, transform = 0, bitdepth = 10, cm = "hdr", sdrbrightness = 1.2, sdrsaturation = 1, sdr_max_luminance = 200, sdr_eotf = "gamma22" })'
         )
+        lua = module.rewrite_lua("-- Generated\n-- Display layout\n", overlaid, [])
+        self.assertIn(module.HDR_COPY_LINE, lua)
+        self.assertLess(lua.index(module.HDR_COPY_LINE), lua.index(module.DISPLAY_MARKER))
+        sdr_lua = module.rewrite_lua(lua, displays, [])
+        self.assertNotIn("keep_unmodified_copy", sdr_lua)
 
 
 if __name__ == "__main__":

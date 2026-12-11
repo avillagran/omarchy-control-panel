@@ -612,6 +612,14 @@ Item {
     return 1.0
   }
 
+  function displaySelectedSdrMaxLuminance() {
+    if (!displaySelected) return 80
+    if (displaySelected.sdrMaxLuminance !== undefined) return Math.round(Number(displaySelected.sdrMaxLuminance))
+    if (displaySelected.color && displaySelected.color.sdrMaxLuminance !== undefined)
+      return Math.round(Number(displaySelected.color.sdrMaxLuminance))
+    return 80
+  }
+
   function displaySelectedSdrEotf() {
     if (!displaySelected) return "default"
     return DisplayModel.isValidSdrEotf(displaySelected.sdrEotf) ? displaySelected.sdrEotf : "default"
@@ -644,6 +652,16 @@ Item {
     return "srgb"
   }
 
+  function displayPreHdrModeFor(d) {
+    if (!d) return ""
+    var key = String(d.fingerprint || d.name || "")
+    var savedEntry = key && root.displayColorPrefs ? root.displayColorPrefs[key] : null
+    if (savedEntry && savedEntry.preHdrMode && DisplayModel.modeParts(savedEntry.preHdrMode))
+      return savedEntry.preHdrMode
+    if (d.preHdrMode && DisplayModel.modeParts(d.preHdrMode)) return d.preHdrMode
+    return ""
+  }
+
   function displaySetHdr(on, forced) {
     if (!displaySelected || displayAwaitingConfirmation) return
     var copy = DisplayModel.clone(displays)
@@ -651,10 +669,13 @@ Item {
     var baseCm = root.displayBaseCmFor(d)
     d.baseCm = baseCm
     if (on) {
+      if (!DisplayModel.isHdrPreset(d.cm) && d.mode && DisplayModel.modeParts(d.mode))
+        d.preHdrMode = d.mode
       d.cm = DisplayModel.isHdrPreset(d.cm) ? d.cm : "hdr"
       d.bitdepth = 10
       if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
       if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
+      if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = 200
       if (forced) {
         d.supportsHdr = 1
         d.supportsWideColor = 1
@@ -663,11 +684,15 @@ Item {
         delete d.supportsWideColor
       }
     } else {
+      var prevMode = root.displayPreHdrModeFor(d)
+      if (prevMode) d.mode = prevMode
       d.cm = baseCm
       d.bitdepth = 8
       delete d.sdrBrightness
       delete d.sdrSaturation
+      delete d.sdrMaxLuminance
       delete d.sdrEotf
+      delete d.preHdrMode
       delete d.supportsHdr
       delete d.supportsWideColor
     }
@@ -680,20 +705,30 @@ Item {
     var copy = DisplayModel.clone(displays)
     var d = copy[displaySelectedIndex]
     d.baseCm = root.displayBaseCmFor(d)
+    var wasHdr = DisplayModel.isHdrPreset(d.cm)
+    if (!wasHdr && DisplayModel.isHdrPreset(preset) && d.mode && DisplayModel.modeParts(d.mode))
+      d.preHdrMode = d.mode
     d.cm = preset
     if (DisplayModel.isHdrPreset(preset) || preset === "wide") {
       d.bitdepth = 10
       if (DisplayModel.isHdrPreset(preset)) {
         if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
         if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
+        if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = 200
       }
     } else if (d.bitdepth !== 8 && d.bitdepth !== 10) {
       d.bitdepth = root.displaySelectedBitdepth()
     }
     if (!DisplayModel.isHdrPreset(preset)) {
+      if (wasHdr) {
+        var prevMode = root.displayPreHdrModeFor(d)
+        if (prevMode) d.mode = prevMode
+      }
       delete d.sdrBrightness
       delete d.sdrSaturation
+      delete d.sdrMaxLuminance
       delete d.sdrEotf
+      delete d.preHdrMode
       delete d.supportsHdr
       delete d.supportsWideColor
     }
@@ -748,7 +783,9 @@ Item {
     var copy = DisplayModel.clone(displays)
     var d = copy[displaySelectedIndex]
     if (!DisplayModel.isHdrPreset(d.cm)) return
-    d[key] = DisplayModel.round2(val, 1.0)
+    d[key] = key === "sdrMaxLuminance"
+      ? Math.round(DisplayModel.clamp(val, 80, 400, 80))
+      : DisplayModel.round2(val, 1.0)
     displays = copy
     displaySdrApplyTimer.restart()
   }
@@ -758,6 +795,7 @@ Item {
     var copy = DisplayModel.clone(displays)
     var d = copy[displaySelectedIndex]
     var baseCm = root.displayBaseCmFor(d)
+    var prevMode = root.displayPreHdrModeFor(d)
     var key = String(d.fingerprint || d.name || "")
     var nextStore = DisplayModel.clone(root.displayColorPrefs || {})
     delete nextStore[key]
@@ -766,11 +804,14 @@ Item {
     // Send explicit baseCm / 8-bit so live Hyprland (and Apple wide-gamut.lua)
     // leaves HDR immediately, while clearing the prefs store so future syncs
     // leave the monitor unmanaged once confirmed.
+    if (prevMode) d.mode = prevMode
     d.cm = baseCm
     d.bitdepth = 8
     delete d.sdrBrightness
     delete d.sdrSaturation
+    delete d.sdrMaxLuminance
     delete d.sdrEotf
+    delete d.preHdrMode
     delete d.supportsHdr
     delete d.supportsWideColor
     d._resetColorAfterKeep = true
@@ -792,7 +833,9 @@ Item {
         delete d.bitdepth
         delete d.sdrBrightness
         delete d.sdrSaturation
+        delete d.sdrMaxLuminance
         delete d.sdrEotf
+        delete d.preHdrMode
         delete d.supportsHdr
         delete d.supportsWideColor
         delete d.baseCm
@@ -1235,6 +1278,9 @@ Item {
     // automatic reload falls back to monitors.lua a few seconds later.
     var persistedDisplays = saved.displays && saved.displays.length
       ? saved.displays : root.displays
+    if (DisplayModel.hasHdrDisplay(persistedDisplays)) {
+      L.push("hl.config({ render = { keep_unmodified_copy = 0 } })")
+    }
     if (persistedDisplays && persistedDisplays.length) {
       L.push("-- Display layout")
       for (var di = 0; di < persistedDisplays.length; di++) {
@@ -2113,6 +2159,7 @@ Item {
         if (colorEntry.bitdepth) entry.bitdepth = colorEntry.bitdepth
         if (colorEntry.sdrBrightness !== undefined) entry.sdrBrightness = colorEntry.sdrBrightness
         if (colorEntry.sdrSaturation !== undefined) entry.sdrSaturation = colorEntry.sdrSaturation
+        if (colorEntry.sdrMaxLuminance !== undefined) entry.sdrMaxLuminance = colorEntry.sdrMaxLuminance
         if (colorEntry.sdrEotf) entry.sdrEotf = colorEntry.sdrEotf
         if (colorEntry.supportsHdr) entry.supportsHdr = colorEntry.supportsHdr
         if (colorEntry.supportsWideColor) entry.supportsWideColor = colorEntry.supportsWideColor
@@ -2278,6 +2325,7 @@ Item {
         if (savedColor.bitdepth && savedColor.bitdepth !== d.bitdepth) { d.bitdepth = savedColor.bitdepth; changed = true }
         if (savedColor.sdrBrightness !== undefined && savedColor.sdrBrightness !== d.sdrBrightness) { d.sdrBrightness = savedColor.sdrBrightness; changed = true }
         if (savedColor.sdrSaturation !== undefined && savedColor.sdrSaturation !== d.sdrSaturation) { d.sdrSaturation = savedColor.sdrSaturation; changed = true }
+        if (savedColor.sdrMaxLuminance !== undefined && savedColor.sdrMaxLuminance !== d.sdrMaxLuminance) { d.sdrMaxLuminance = savedColor.sdrMaxLuminance; changed = true }
         if (savedColor.sdrEotf && savedColor.sdrEotf !== d.sdrEotf) { d.sdrEotf = savedColor.sdrEotf; changed = true }
         if (savedColor.supportsHdr) { d.supportsHdr = 1; d.supportsWideColor = 1; changed = true }
         else if (savedColor.supportsWideColor) { d.supportsWideColor = 1; changed = true }
@@ -3227,7 +3275,9 @@ Item {
         var result = root.displayParse(displayApplyOutput.text)
         root.displayAwaitingConfirmation = true
         root.displaySecondsRemaining = result && result.timeout ? Number(result.timeout) : 15
-        root.displayStatusMessage = "Keep these display settings?"
+        root.displayStatusMessage = result && result.modeFallback
+          ? "Keep these display settings? (" + String(result.modeFallback) + ")"
+          : "Keep these display settings?"
         displayConfirmationTimer.restart()
         console.warn("[CP] displayApplyPreview ok, awaiting=true seconds=" + root.displaySecondsRemaining)
       } else {
@@ -5369,6 +5419,21 @@ Item {
               enabled: !root.displayAwaitingConfirmation
               onChanged: function(v) { if (!root.displayAwaitingConfirmation) root.displaySetSdrEotf(v) }
             }
+          }
+
+          SliderRow {
+            visible: root.displaySelectedHdrOn()
+            separator: false
+            label: root.t(root.uiLang, "sdrWhiteLevel")
+            from: 80
+            to: 400
+            stepSize: 10
+            decimals: 0
+            value: root.displaySelectedSdrMaxLuminance()
+            foreground: root.fg
+            fontFamily: root.fontFamily
+            enabled: !root.displayAwaitingConfirmation
+            onMoved: root.displayStageSdr("sdrMaxLuminance", value)
           }
 
           SliderRow {
