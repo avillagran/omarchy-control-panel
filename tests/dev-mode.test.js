@@ -28,5 +28,11 @@ assert.match(core, /devMode:\s*devMode/,
   'Dev mode must persist locally');
 assert.match(shell, /property var navigationTabs:[\s\S]*!tab\.devOnly \|\| core\.devMode/,
   'navigation must remove developer-only pages instead of leaving blank rows');
+assert.match(core, /visible: root\.devMode \|\| root\.displaySelectedCm\(\) === "hdredid"[\s\S]*label: root\.t\(root\.uiLang, "hdrMode"\)/,
+  'HDR mode (hdredid) must stay behind Dev mode so sRGB-EDID HDR displays stay on Standard BT.2020');
+assert.match(core, /visible: root\.displaySelectedHdrOn\(\) && \(root\.devMode \|\| Math\.abs\(root\.displaySelectedSdrBrightness\(\) - 1\.0\) > 0\.01\)[\s\S]*label: root\.t\(root\.uiLang, "sdrBrightness"\)/,
+  'post-PQ SDR brightness multiplier must stay behind Dev mode; normal users use SDR white level (nits)');
+assert.match(core, /var modeStr = DisplayModel\.canonicalMode\(d\.mode\)/,
+  'displaySetSdrEotf must canonicalize monitor refresh rates');
 
 console.log('Dev mode visibility tests passed');

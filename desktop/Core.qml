@@ -670,12 +670,13 @@ Item {
     d.baseCm = baseCm
     if (on) {
       if (!DisplayModel.isHdrPreset(d.cm) && d.mode && DisplayModel.modeParts(d.mode))
-        d.preHdrMode = d.mode
+        d.preHdrMode = DisplayModel.canonicalMode(d.mode)
       d.cm = DisplayModel.isHdrPreset(d.cm) ? d.cm : "hdr"
       d.bitdepth = 10
       if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
       if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
       if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = 200
+      if (!DisplayModel.isValidSdrEotf(d.sdrEotf)) d.sdrEotf = "gamma22"
       if (forced) {
         d.supportsHdr = 1
         d.supportsWideColor = 1
@@ -707,7 +708,7 @@ Item {
     d.baseCm = root.displayBaseCmFor(d)
     var wasHdr = DisplayModel.isHdrPreset(d.cm)
     if (!wasHdr && DisplayModel.isHdrPreset(preset) && d.mode && DisplayModel.modeParts(d.mode))
-      d.preHdrMode = d.mode
+      d.preHdrMode = DisplayModel.canonicalMode(d.mode)
     d.cm = preset
     if (DisplayModel.isHdrPreset(preset) || preset === "wide") {
       d.bitdepth = 10
@@ -715,6 +716,7 @@ Item {
         if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
         if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
         if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = 200
+        if (!DisplayModel.isValidSdrEotf(d.sdrEotf)) d.sdrEotf = "gamma22"
       }
     } else if (d.bitdepth !== 8 && d.bitdepth !== 10) {
       d.bitdepth = root.displaySelectedBitdepth()
@@ -761,7 +763,7 @@ Item {
     // sdr_eotf, so display-manager's diff would otherwise skip a pure EOTF
     // change).
     var suffix = DisplayModel.monitorColorSuffix(d)
-    var modeStr = String(d.mode || "preferred").replace(/Hz$/, "")
+    var modeStr = DisplayModel.canonicalMode(d.mode)
     var posStr = Math.round(Number(d.x) || 0) + "x" + Math.round(Number(d.y) || 0)
     var mirrorStr = d.mirror ? ", mirror = " + JSON.stringify(d.mirror) : ""
     Quickshell.execDetached(["hyprctl", "eval",
@@ -5389,11 +5391,12 @@ Item {
           GridLayout {
             visible: root.displaySelectedHdrOn()
             width: parent.width
-            columns: 2
+            columns: (root.devMode || root.displaySelectedCm() === "hdredid") ? 2 : 1
             columnSpacing: Style.space(10)
             rowSpacing: Style.space(8)
 
             Dropdown {
+              visible: root.devMode || root.displaySelectedCm() === "hdredid"
               Layout.fillWidth: true
               label: root.t(root.uiLang, "hdrMode")
               foreground: root.fg; fontFamily: root.fontFamily
@@ -5437,7 +5440,7 @@ Item {
           }
 
           SliderRow {
-            visible: root.displaySelectedHdrOn()
+            visible: root.displaySelectedHdrOn() && (root.devMode || Math.abs(root.displaySelectedSdrBrightness() - 1.0) > 0.01)
             separator: false
             label: root.t(root.uiLang, "sdrBrightness")
             from: 0.5
