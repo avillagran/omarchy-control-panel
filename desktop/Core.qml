@@ -704,6 +704,12 @@ Item {
     return ""
   }
 
+  function displayDefaultSdrMaxLuminanceFor(d) {
+    if (d && /^eDP-/.test(String(d.name || "")) && root.appleHdrFixStatus !== "none")
+      return 100
+    return 200
+  }
+
   function displaySetHdr(on, forced) {
     if (!displaySelected || displayAwaitingConfirmation) return
     var copy = DisplayModel.clone(displays)
@@ -717,7 +723,7 @@ Item {
       d.bitdepth = 10
       if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
       if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
-      if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = 200
+      if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = root.displayDefaultSdrMaxLuminanceFor(d)
       if (!DisplayModel.isValidSdrEotf(d.sdrEotf)) d.sdrEotf = "gamma22"
       if (forced) {
         d.supportsHdr = 1
@@ -757,7 +763,7 @@ Item {
       if (DisplayModel.isHdrPreset(preset)) {
         if (d.sdrBrightness === undefined) d.sdrBrightness = 1.0
         if (d.sdrSaturation === undefined) d.sdrSaturation = 1.0
-        if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = 200
+        if (d.sdrMaxLuminance === undefined) d.sdrMaxLuminance = root.displayDefaultSdrMaxLuminanceFor(d)
         if (!DisplayModel.isValidSdrEotf(d.sdrEotf)) d.sdrEotf = "gamma22"
       }
     } else if (d.bitdepth !== 8 && d.bitdepth !== 10) {

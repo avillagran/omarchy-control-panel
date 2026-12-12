@@ -44,30 +44,39 @@ assert_status "needed" \
   OMARCHY_HDR_SYS_MODULE_DIR="$tmp/sys" \
   OMARCHY_HDR_MOD_ROOT="$tmp/mods"
 
-# 3. Override installed on disk, stock still loaded (taint empty) -> pending_reboot
+# 3. Stale override missing fw13.5 panel EDR patch -> needed
 printf 'patched-appledrm-AppleDCPPS190\0' > "$tmp/mods/updates/appledrm.ko"
+printf 'OE\n' > "$tmp/sys/taint"
+assert_status "needed" \
+  OMARCHY_HDR_FAKE_KREL="7.3.0-11-1-ARCH" \
+  OMARCHY_HDR_SYS_MODULE_DIR="$tmp/sys" \
+  OMARCHY_HDR_MOD_ROOT="$tmp/mods"
+
+# 4. Full override installed on disk, stock still loaded (taint empty) -> pending_reboot
+printf '' > "$tmp/sys/taint"
+printf 'patched-appledrm-AppleDCPPS190\0v13.5 EDR PQ curve set failed\0' > "$tmp/mods/updates/appledrm.ko"
 assert_status "pending_reboot" \
   OMARCHY_HDR_FAKE_KREL="7.3.0-11-1-ARCH" \
   OMARCHY_HDR_SYS_MODULE_DIR="$tmp/sys" \
   OMARCHY_HDR_MOD_ROOT="$tmp/mods"
 
-# 4. Override installed and loaded (taint contains O) -> active
+# 5. Full override installed and loaded (taint contains O) -> active
 printf 'OE\n' > "$tmp/sys/taint"
 assert_status "active" \
   OMARCHY_HDR_FAKE_KREL="7.3.0-11-1-ARCH" \
   OMARCHY_HDR_SYS_MODULE_DIR="$tmp/sys" \
   OMARCHY_HDR_MOD_ROOT="$tmp/mods"
 
-# 5. Stock already has AppleDCPPS190 and no override -> upstream
+# 6. Stock already has both fixes and no override -> upstream
 rm -f "$tmp/mods/updates/appledrm.ko"
 printf '' > "$tmp/sys/taint"
-printf 'upstream-appledrm-AppleDCPPS190\0' > "$tmp/mods/kernel/drivers/gpu/drm/apple/appledrm.ko"
+printf 'upstream-appledrm-AppleDCPPS190\0v13.5 EDR PQ curve set failed\0' > "$tmp/mods/kernel/drivers/gpu/drm/apple/appledrm.ko"
 assert_status "upstream" \
   OMARCHY_HDR_FAKE_KREL="7.3.0-12-1-ARCH" \
   OMARCHY_HDR_SYS_MODULE_DIR="$tmp/sys" \
   OMARCHY_HDR_MOD_ROOT="$tmp/mods"
 
-# 6. Panel-only dry-run succeeds cleanly with no network/system mutations
+# 7. Panel-only dry-run succeeds cleanly with no network/system mutations
 out=$(bash "$script" --dry-run --panel-only --ref dev)
 grep -Fq "[dry-run] Would install/update Control Panel" <<<"$out"
 

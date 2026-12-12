@@ -18,13 +18,12 @@
 #      entry once, and rebuilds the initramfs.
 #
 # Current kernel patch stack (in patches/apple-hdr/):
-#   - 01-ps190-hdr-service.patch:    Bind AppleDCPPS190 as HDR10 static metadata service
-#                                    (upstream aurora-silicon/linux#3777).
+#   - 01-ps190-hdr-service.patch:     Bind AppleDCPPS190 as HDR10 static metadata service
+#                                     (upstream aurora-silicon/linux#3777).
 #   - 02-dcp-color-422-max-bpc.patch: Admit 12-bit YCbCr 4:2:2 (24 wire bpp) when
-#                                    compositors set max_bpc=10/8 (aurora-silicon/linux#5721).
-#
-# Future internal display (eDP-1) fixes plug into PATCH_SPECS below without changing
-# the installer workflow.
+#                                     compositors set max_bpc=10/8 (aurora-silicon/linux#5721).
+#   - 03-fw13-5-panel-edr.patch:      Enable internal Mini-LED XDR panel EDR (up to 1600 nits,
+#                                     PQ EOTF + BT.2020->P3 CSC) on DCP firmware 13.5.
 
 set -euo pipefail
 
@@ -53,6 +52,7 @@ trap cleanup EXIT
 PATCH_SPECS=(
   '01-ps190-hdr-service.patch|drivers/gpu/drm/apple/epic/dpavservep.c|"AppleDCPPS190"|Bind AppleDCPPS190 HDR10 static metadata service (aurora-silicon/linux#3777)'
   '02-dcp-color-422-max-bpc.patch|drivers/gpu/drm/apple/dcp-color.h|dcp_color_format_is_ycbcr422\(fmt\) &&|Allow 12-bit YCbCr 4:2:2 when wire bpp fits max_bpc (aurora-silicon/linux#5721)'
+  '03-fw13-5-panel-edr.patch|drivers/gpu/drm/apple/dcp-internal.h|dcp_v13_panel_color_sync|Enable internal Mini-LED XDR panel EDR (PQ + BT.2020) on DCP firmware 13.5'
 )
 
 log()  { printf '[apple-hdr-fix] %s\n' "$*"; }
@@ -140,6 +140,11 @@ ko_has_ps190() {
   read_ko_strings "$ko" 2>/dev/null | grep -F -- "AppleDCPPS190" >/dev/null
 }
 
+ko_has_v13_panel_edr() {
+  local ko="$1"
+  read_ko_strings "$ko" 2>/dev/null | grep -F -- "v13.5 EDR PQ curve" >/dev/null
+}
+
 detect_kernel_status() {
   if [[ ! -d "$SYS_MODULE_DIR" ]]; then
     printf 'none\n'
@@ -150,9 +155,13 @@ detect_kernel_status() {
   stock=$(find_stock_ko || true)
 
   if [[ -f "$UPDATES_KO" ]]; then
+    if ! ko_has_ps190 "$UPDATES_KO" || ! ko_has_v13_panel_edr "$UPDATES_KO"; then
+      printf 'needed\n'
+      return 0
+    fi
     local taint=""
     taint=$(cat "${SYS_MODULE_DIR}/taint" 2>/dev/null || true)
-    if [[ "$taint" == *O* ]] && ko_has_ps190 "$UPDATES_KO"; then
+    if [[ "$taint" == *O* ]]; then
       printf 'active\n'
     else
       printf 'pending_reboot\n'
@@ -160,7 +169,7 @@ detect_kernel_status() {
     return 0
   fi
 
-  if [[ -n "$stock" ]] && ko_has_ps190 "$stock"; then
+  if [[ -n "$stock" ]] && ko_has_ps190 "$stock" && ko_has_v13_panel_edr "$stock"; then
     printf 'upstream\n'
   else
     printf 'needed\n'
@@ -370,13 +379,22 @@ install_kernel_fix() {
   local branch
   branch=$(derive_kernel_branch) || die "Cannot derive omacom/linux-aurora branch from '${KREL}'. Pass --kernel-branch <ref>."
 
-  local tool
-  for tool in git make gcc patch depmod nm strip; do
-    command -v "$tool" >/dev/null 2>&1 || die "Missing required build tool: ${tool} (install base-devel git)"
-  done
-
   local build_dir="${MOD_ROOT}/build"
   [[ -d "$build_dir" ]] || die "Kernel headers missing at ${build_dir} (install linux-aurora-headers)"
+
+  local make_cc_args=()
+  local req_compiler="gcc"
+  if [[ -f "${build_dir}/.config" ]] && grep -q '^CONFIG_CC_IS_CLANG=y$' "${build_dir}/.config"; then
+    if command -v clang >/dev/null 2>&1; then
+      make_cc_args=(CC=clang)
+      req_compiler="clang"
+    fi
+  fi
+
+  local tool
+  for tool in git make "$req_compiler" patch depmod nm strip; do
+    command -v "$tool" >/dev/null 2>&1 || die "Missing required build tool: ${tool} (install base-devel git)"
+  done
 
   log "Kernel: ${KREL} -> ${KERNEL_REPO} (${branch})"
   if ! git ls-remote --exit-code --heads "$KERNEL_REPO" "refs/heads/${branch}" >/dev/null 2>&1; then
@@ -418,7 +436,7 @@ install_kernel_fix() {
   fi
 
   log "Building appledrm.ko against ${build_dir}..."
-  make -C "$build_dir" M="${WORKDIR}/src/drivers/gpu/drm/apple" -j"$(nproc)" modules
+  make -C "$build_dir" M="${WORKDIR}/src/drivers/gpu/drm/apple" "${make_cc_args[@]}" -j"$(nproc)" modules
 
   local built_ko="${WORKDIR}/src/drivers/gpu/drm/apple/appledrm.ko"
   [[ -f "$built_ko" ]] || die "Build succeeded but ${built_ko} was not produced"
