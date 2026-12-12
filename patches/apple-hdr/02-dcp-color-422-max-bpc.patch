@@ -1,23 +1,67 @@
-diff --git a/drivers/gpu/drm/apple/dcp-color.h b/drivers/gpu/drm/apple/dcp-color.h
---- a/drivers/gpu/drm/apple/dcp-color.h
-+++ b/drivers/gpu/drm/apple/dcp-color.h
-@@ -314,7 +314,18 @@
+diff --git i/drivers/gpu/drm/apple/dcp-color.h w/drivers/gpu/drm/apple/dcp-color.h
+index 88307f8..ae6e6f1 100644
+--- i/drivers/gpu/drm/apple/dcp-color.h
++++ w/drivers/gpu/drm/apple/dcp-color.h
+@@ -288,6 +288,17 @@ dcp_scan_color_modes(const struct dcp_display_mode *mode,
+ {
+ 	u8 max_bpc = req->max_bpc ? req->max_bpc : 12;
+ 	bool hdr = req->eotf != HDMI_EOTF_TRADITIONAL_GAMMA_SDR;
++	/*
++	 * HDMI 1.4b/2.0 YCbCr 4:2:2 pixel encoding always uses the single
++	 * 24-bpp (12-bit component slot) TMDS container with no separate
++	 * 10-bit wire signalling (GCP CD=0), so DCP firmware advertises
++	 * YCBCR422_HDMI PQ elements only at depth 12.  Allow it as a fallback
++	 * for PQ requests with 10 <= max_bpc < 12 (< 12 is an optimization
++	 * because depth 12 already passes the strict check at max_bpc >= 12)
++	 * only when no strict <= max_bpc mode matches.
++	 */
++	bool allow_hdmi_422_pq = req->eotf == HDMI_EOTF_SMPTE_ST2084 &&
++				 max_bpc >= 10 && max_bpc < 12;
+ 	unsigned int pass, max_pass, i;
+ 	const struct dcp_color_entry *best = NULL;
+ 	u32 best_rank = 0;
+@@ -295,10 +306,13 @@ dcp_scan_color_modes(const struct dcp_display_mode *mode,
+ 	max_pass = (req->allow_unsafe_sdr && !mode->sdr_usable && mode->sdr_unsafe) ? 2 : 1;
+ 	for (pass = 0; pass < max_pass && !best; pass++) {
+ 		bool allow_unsafe = pass > 0;
++		const struct dcp_color_entry *fb_best = NULL;
++		u32 fb_rank = 0;
+ 
+ 		for (i = 0; i < mode->nr_colors; i++) {
+ 			const struct dcp_color_entry *e = &mode->colors[i];
+ 			u8 fmt = dcp_color_entry_format(e);
++			bool over = e->depth > max_bpc;
+ 			u32 rank;
+ 
+ 			if ((e->flags & DCP_COLOR_FLAG_UNSAFE) && !allow_unsafe)
+@@ -309,7 +323,9 @@ dcp_scan_color_modes(const struct dcp_display_mode *mode,
  			if (allow_unsafe && hdr && mode->sdr_unsafe_max_bpp &&
  			    dcp_color_wire_bpp(fmt, e->depth) > mode->sdr_unsafe_max_bpp)
  				continue;
 -			if (e->depth > max_bpc)
-+			/*
-+			 * HDMI/DP YCbCr 4:2:2 carries 12 bpc in 24 wire bpp
-+			 * (the same link budget as 8 bpc RGB), and DCP only
-+			 * lists 4:2:2 elements at depth 12.  Allow 4:2:2 when
-+			 * its wire bpp fits within the requested max_bpc RGB
-+			 * budget so compositors setting max_bpc=10 for HDR do
-+			 * not reject 12-bit 4:2:2 PQ on bandwidth-limited
-+			 * HDMI 2.0 timings.
-+			 */
-+			if (e->depth > max_bpc &&
-+			    !(dcp_color_format_is_ycbcr422(fmt) &&
-+			      dcp_color_wire_bpp(fmt, e->depth) <= max_bpc * 3))
++			if (over && !(allow_hdmi_422_pq &&
++				      fmt == DCP_COLOR_FORMAT_YCBCR422_HDMI &&
++				      e->depth == 12))
  				continue;
  			if (!dcp_color_eotf_matches(e->eotf, req))
  				continue;
+@@ -321,11 +337,18 @@ dcp_scan_color_modes(const struct dcp_display_mode *mode,
+ 				continue;
+ 			rank = dcp_color_entry_rank(e, req);
+ 			/* Entries are sorted by descending firmware score: keep first on ties. */
+-			if (!best || rank > best_rank) {
++			if (over) {
++				if (!fb_best || rank > fb_rank) {
++					fb_best = e;
++					fb_rank = rank;
++				}
++			} else if (!best || rank > best_rank) {
+ 				best = e;
+ 				best_rank = rank;
+ 			}
+ 		}
++		if (!best)
++			best = fb_best;
+ 	}
+ 
+ 	return best;
