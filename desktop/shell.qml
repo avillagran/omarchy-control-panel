@@ -17,6 +17,8 @@ ShellRoot {
 
     readonly property bool narrow: width < Math.max(720, theme.body * 34)
     property real fontScale: Style.fontScale
+    property bool shuttingDown: false
+    property int exitElapsedMs: 0
     property var navigationTabs: core.tabs.filter(function(tab) {
       return (!tab.devOnly || core.devMode) && (!tab.omabridge || core.omabridgeOn)
     })
@@ -27,11 +29,47 @@ ShellRoot {
     Behavior on implicitHeight { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
     Component.onCompleted: win.scheduleResize()
     onFontScaleChanged: scheduleResize()
+    onScreenChanged: scheduleResize()
+    onVisibleChanged: if (!visible) win.beginShutdown()
 
-    function scheduleResize() { resizeTimer.restart() }
+    function requestClose() {
+      win.visible = false
+      win.beginShutdown()
+    }
+
+    // Release 100% of Qt/Mesa/GPU-UMA memory when closed instead of keeping a
+    // hidden daemonized Quickshell process alive in the background. Flush
+    // debounced writes first and wait briefly for any in-flight writer/task.
+    function beginShutdown() {
+      if (win.shuttingDown) return
+      win.shuttingDown = true
+      win.exitElapsedMs = 0
+      resizeTimer.stop()
+      periodicResizeTimer.stop()
+      if (core) core.prepareForExit()
+      exitDrainTimer.restart()
+    }
+
+    function scheduleResize() { if (!win.shuttingDown) resizeTimer.restart() }
     Timer { id: resizeTimer; interval: 60; onTriggered: win.doResize() }
-    // Retain the standalone window's resolution/font-change sizing behavior.
-    Timer { interval: 250; repeat: true; running: win.visible; onTriggered: win.doResize() }
+    // Retain the standalone window's resolution/font-change sizing behavior
+    // without waking up at 4 Hz while idle.
+    Timer { id: periodicResizeTimer; interval: 1000; repeat: true; running: win.visible && !win.shuttingDown; onTriggered: win.doResize() }
+    Timer {
+      id: exitDrainTimer
+      interval: 50
+      repeat: true
+      running: false
+      onTriggered: {
+        win.exitElapsedMs += interval
+        var pending = core ? core.hasPendingExitWork() : false
+        var limit = (core && core.hasLongRunningExitWork()) ? 300000 : 5000
+        if (!pending || win.exitElapsedMs >= limit) {
+          stop()
+          Qt.quit()
+        }
+      }
+    }
 
     function doResize() {
       if (!core) return
@@ -58,7 +96,7 @@ ShellRoot {
       return 0
     }
 
-    Shortcut { sequence: "Escape"; onActivated: win.visible = false }
+    Shortcut { sequence: "Escape"; onActivated: win.requestClose() }
     Shortcut { sequence: "Ctrl+Tab"; onActivated: win.selectTab((win.navigationIndexForPage(core.currentTab) + 1) % win.navigationTabs.length) }
     Shortcut { sequence: "Ctrl+Shift+Tab"; onActivated: win.selectTab((win.navigationIndexForPage(core.currentTab) + win.navigationTabs.length - 1) % win.navigationTabs.length) }
 
@@ -160,6 +198,7 @@ ShellRoot {
               Loader {
                 id: omiLoader
                 anchors.fill: parent
+                active: win.visible && !win.shuttingDown
                 source: core.taskManagerDir + "/OmiFace.qml"
                 onLoaded: {
                   item.tint = Qt.binding(function() { return theme.accent })
@@ -216,7 +255,7 @@ ShellRoot {
               Accessible.name: core.t(core.uiLang, "close")
               ToolTip.visible: hovered
               ToolTip.text: core.t(core.uiLang, "close")
-              onClicked: win.visible = false
+              onClicked: win.requestClose()
             }
           }
 
@@ -463,7 +502,7 @@ ShellRoot {
                 // Follows the window, so overlays tied to an open panel (the
                 // Displays border) go away when the window is closed.
                 opened: win.visible
-                onCloseRequested: win.visible = false
+                onCloseRequested: win.requestClose()
                 onImplicitHeightChanged: win.scheduleResize()
                 onImplicitWidthChanged: win.scheduleResize()
                 onCurrentTabChanged: contentFlick.contentY = 0

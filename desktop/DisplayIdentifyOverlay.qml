@@ -60,7 +60,7 @@ Item {
 
   // Top edge.
   Variants {
-    model: Quickshell.screens
+    model: root.active ? Quickshell.screens : []
     EdgeStrip {
       required property var modelData
       screenData: modelData
@@ -71,7 +71,7 @@ Item {
 
   // Bottom edge.
   Variants {
-    model: Quickshell.screens
+    model: root.active ? Quickshell.screens : []
     EdgeStrip {
       required property var modelData
       screenData: modelData
@@ -82,7 +82,7 @@ Item {
 
   // Left edge (inset vertically so corners are not drawn twice).
   Variants {
-    model: Quickshell.screens
+    model: root.active ? Quickshell.screens : []
     EdgeStrip {
       required property var modelData
       screenData: modelData
@@ -94,7 +94,7 @@ Item {
 
   // Right edge.
   Variants {
-    model: Quickshell.screens
+    model: root.active ? Quickshell.screens : []
     EdgeStrip {
       required property var modelData
       screenData: modelData
@@ -107,7 +107,7 @@ Item {
   // Big centered index, only in identify-all mode. Sized to its content and
   // centered with margins so the window covers only the popup itself.
   Variants {
-    model: Quickshell.screens
+    model: root.identifyAll ? Quickshell.screens : []
     PanelWindow {
       id: indexWin
       required property var modelData

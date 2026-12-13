@@ -18,18 +18,38 @@ if [ -z "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
   done
 fi
 
+PATTERN="quickshell.*control-panel.*shell.qml"
+
+if [ "${1:-}" = "--close" ]; then
+  if pgrep -f "$PATTERN" >/dev/null 2>&1; then
+    ADDR=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.title == "Control Panel") | .address' | head -n1 | tr -d '\n')
+    if [ -n "$ADDR" ]; then
+      hyprctl eval "hl.dispatch(hl.dsp.window.close({ window = 'address:$ADDR' }))" >/dev/null 2>&1 || true
+    else
+      pkill -TERM -f "$PATTERN" 2>/dev/null || true
+    fi
+  fi
+  exit 0
+fi
+
 # If the window already exists, focus it using the Sensei/Lua dispatcher API.
 # Raw `hyprctl dispatch focuswindow ...` is invalid on Omarchy 4 and was why a
 # click appeared to do nothing while the panel remained behind other windows.
-if pgrep -f "quickshell.*control-panel.*shell.qml" >/dev/null 2>&1; then
-  ADDR=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.title == "Control Panel") | .address' | tr -d '\n')
+if pgrep -f "$PATTERN" >/dev/null 2>&1; then
+  ADDR=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.title == "Control Panel") | .address' | head -n1 | tr -d '\n')
   if [ -n "$ADDR" ]; then
     hyprctl eval "hl.dispatch(hl.dsp.focus({ window = 'address:$ADDR' })); hl.dispatch(hl.dsp.window.bring_to_top()); hl.dispatch(hl.dsp.window.center())" >/dev/null
     exit 0
   fi
-  # A process without a mapped client is stale; replace it instead of silently
-  # returning and leaving the bar button dead.
-  pkill -f "quickshell.*control-panel.*shell.qml" 2>/dev/null || true
+  # An unmapped process may be finishing its graceful exit-on-close drain;
+  # wait briefly before replacing it so in-flight config writes complete cleanly.
+  for _ in 1 2 3 4 5 6 7 8; do
+    pgrep -f "$PATTERN" >/dev/null 2>&1 || break
+    sleep 0.05
+  done
+  if pgrep -f "$PATTERN" >/dev/null 2>&1; then
+    pkill -TERM -f "$PATTERN" 2>/dev/null || true
+  fi
 fi
 
 # Lanzar nueva instancia

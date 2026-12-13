@@ -29,7 +29,7 @@ BarWidget {
   // Invoke through bash as a second line of defence: local installs/copies can
   // lose the executable bit, which used to make every bar click fail silently.
   function open() { Quickshell.execDetached(["bash", root.binPath]) }
-  function close() { Quickshell.execDetached(["bash", root.binPath]) }
+  function close() { Quickshell.execDetached(["bash", root.binPath, "--close"]) }
   function toggle() { Quickshell.execDetached(["bash", root.binPath]) }
   function closeForPopoutSwitch() {}
 
@@ -89,6 +89,7 @@ BarWidget {
     interval: 1500
     repeat: false
     onTriggered: {
+      root.ensurePersistentState()
       Quickshell.execDetached(["bash", root.deviceRulesPath])
       Quickshell.execDetached(["bash", root.inertiaWatchPath])
     }
@@ -111,8 +112,10 @@ BarWidget {
     repeat: false
     onTriggered: Quickshell.execDetached(["python3", root.displaySyncPath])
   }
+  // Low-frequency safety net; Hyprland config reloads already trigger
+  // ensurePersistentState() immediately via deviceRulesTimer above.
   Timer {
-    interval: 5000
+    interval: 60000
     repeat: true
     running: true
     onTriggered: root.ensurePersistentState()

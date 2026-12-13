@@ -79,7 +79,26 @@ Column {
   Timer {
     id: prefWriteTimer
     interval: 350
-    onTriggered: if (root.pendingKey !== "") root.setPref(root.pendingKey, root.pendingValue)
+    onTriggered: {
+      if (root.pendingKey !== "") {
+        var k = root.pendingKey
+        var v = root.pendingValue
+        root.pendingKey = ""
+        root.setPref(k, v)
+      }
+    }
+  }
+
+  function flushPendingWrites() {
+    if (prefWriteTimer.running) {
+      prefWriteTimer.stop()
+      if (root.pendingKey !== "") {
+        var k = root.pendingKey
+        var v = root.pendingValue
+        root.pendingKey = ""
+        root.setPref(k, v)
+      }
+    }
   }
 
   function probe() {

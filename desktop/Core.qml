@@ -4753,6 +4753,7 @@ Item {
 
       // ---------- Task Manager (bundled omarchy-task-manager plugin) ----------
       TaskManagerPage {
+        id: taskManagerPage
         Layout.fillWidth: true
         visible: root.currentTab === 8
         active: root.opened && root.currentTab === 8
@@ -4761,6 +4762,7 @@ Item {
 
       // ---------- OmaBridge (optional, off by default) ----------
       OmaBridgePage {
+        id: omabridgePage
         Layout.fillWidth: true
         visible: root.omabridgeOn && root.currentTab === 9
         core: root
@@ -4768,6 +4770,7 @@ Item {
 
       // ---------- Network devices (manual scans only) ----------
       NetworkDevicesPage {
+        id: networkDevicesPage
         Layout.fillWidth: true
         visible: root.devMode && root.currentTab === 5
         core: root
@@ -4775,6 +4778,7 @@ Item {
 
       // ---------- Backup (no automatic jobs on load) ----------
       BackupPage {
+        id: backupPage
         Layout.fillWidth: true
         visible: root.devMode && root.currentTab === 6
         core: root
@@ -6085,6 +6089,67 @@ Item {
       var role = root.displayColorRole(name)
       return role ? ThemePalette.resolve(role, root.workspaceThemeColors) : ""
     }
+  }
+
+  // Flush debounced user mutations and stop pure UI-refresh timers so the
+  // standalone desktop shell can exit cleanly when closed without dropping
+  // recent edits or pinning RAM/GPU memory in the background.
+  function prepareForExit() {
+    applyOnLoadTimer.stop()
+    syncTimer.stop()
+    slowSyncTimer.stop()
+    applySettleTimer.stop()
+    displayLiveSyncTimer.stop()
+    appleHdrFixCopiedTimer.stop()
+    identifyAllTimer.stop()
+    localeHelperPoller.stop()
+    root.identifyAllDisplays = false
+
+    if (pointerFeelLiveTimer.running) {
+      pointerFeelLiveTimer.stop()
+      root.applyPointerFeelLive()
+    }
+    if (pointerFeelSaveTimer.running) {
+      pointerFeelSaveTimer.stop()
+      root.savePointerFeel()
+    }
+    if (displaySdrApplyTimer.running) {
+      displaySdrApplyTimer.stop()
+      root.displayApplyInstant()
+    }
+    if (workspaceTopologyTimer.running) {
+      workspaceTopologyTimer.stop()
+      root.applyWorkspaceLayout(true)
+    }
+    if (profileApplyTimer.running) {
+      profileApplyTimer.stop()
+      root.applyQueuedProfile()
+    }
+    if (workspaceWidgetSyncTimer.running) {
+      workspaceWidgetSyncTimer.stop()
+      Quickshell.execDetached([root.binDir + "/register-workspace-colors-widget"])
+    }
+    if (taskManagerPage) taskManagerPage.flushPendingWrites()
+  }
+
+  function hasLongRunningExitWork() {
+    return installProc.running
+      || inertiaReinstallProc.running
+      || (taskManagerPage && taskManagerPage.busy)
+      || (backupPage && backupPage.busy)
+      || (networkDevicesPage && networkDevicesPage.busy)
+      || (omabridgePage && omabridgePage.busy)
+  }
+
+  function hasPendingExitWork() {
+    return luaWriter.running
+      || tooltipWriteProc.running
+      || displayApplyProc.running
+      || displayConfirmProc.running
+      || displayInstantProc.running
+      || displayRevertProc.running
+      || apfsMountProc.running
+      || root.hasLongRunningExitWork()
   }
 
   // Keep/Revert confirmation is shown INSIDE the Displays tab. The snapshot
