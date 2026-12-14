@@ -236,7 +236,7 @@ Item {
   property string pluginDir: Qt.resolvedUrl(".").toString().replace("file://", "")
   readonly property string binDir: Quickshell.shellDir + "/../bin"
   readonly property string scriptsDir: Quickshell.shellDir + "/../scripts"
-  readonly property string appleHdrFixCommand: "bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/dev/scripts/apple-hdr-fix.sh)"
+  readonly property string appleHdrFixCommand: "bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/main/scripts/apple-hdr-fix.sh)"
   property string appleHdrFixStatus: "none"
   property bool appleHdrFixCopied: false
 

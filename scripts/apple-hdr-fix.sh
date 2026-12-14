@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Modular Apple Silicon HDR fix & Control Panel (dev) one-liner installer.
+# Modular Apple Silicon HDR fix & Control Panel one-liner installer.
 #
 # Usage:
-#   bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/dev/scripts/apple-hdr-fix.sh)
+#   bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/main/scripts/apple-hdr-fix.sh)
 #   bash scripts/apple-hdr-fix.sh [--install|--status|--status-short|--uninstall]
 #                                 [--kernel-only|--panel-only]
 #                                 [--ref <panel-branch>] [--kernel-branch <aurora-branch>]
 #                                 [--dry-run]
 #
 # What it does (idempotent and reversible):
-#   1. Installs or fast-forwards Omarchy Control Panel on the requested ref (default: dev).
+#   1. Installs or fast-forwards Omarchy Control Panel on the requested ref (default: main).
 #   2. On Apple Silicon running linux-aurora (`appledrm`), builds a patched out-of-tree
 #      `appledrm.ko` from the exact matching `omacom/linux-aurora` carry branch, verifies
 #      100% exported-symbol (`__ksymtab_*`) parity against the stock module before touching
@@ -28,7 +28,7 @@
 set -euo pipefail
 
 REPO_SLUG="${OMARCHY_CONTROL_PANEL_REPO:-avillagran/omarchy-control-panel}"
-PANEL_REF="${OMARCHY_CONTROL_PANEL_REF:-dev}"
+PANEL_REF="${OMARCHY_CONTROL_PANEL_REF:-main}"
 KERNEL_REPO="${OMARCHY_AURORA_KERNEL_REPO:-https://github.com/omacom/linux-aurora.git}"
 KERNEL_BRANCH="${OMARCHY_AURORA_KERNEL_BRANCH:-}"
 PLUGIN_ID="io.github.avillagran.omarchy-control-panel"
@@ -64,7 +64,7 @@ usage() {
 Usage: apple-hdr-fix.sh [options]
 
 Actions (default: --install):
-  --install         Install/update Control Panel (dev) and apply Apple HDR kernel fix
+  --install         Install/update Control Panel and apply Apple HDR kernel fix
   --status          Show Control Panel and Apple HDR kernel fix status (no root needed)
   --status-short    Print one-word kernel fix status: none|needed|pending_reboot|active|upstream
   --uninstall       Remove the appledrm override module and rebuild initramfs
@@ -72,7 +72,7 @@ Actions (default: --install):
 Scope & overrides:
   --kernel-only     Only apply/remove the appledrm kernel override (skip Control Panel)
   --panel-only      Only install/update Control Panel on the target ref (skip kernel)
-  --ref <branch>    Control Panel git ref to install/fetch patches from (default: dev)
+  --ref <branch>    Control Panel git ref to install/fetch patches from (default: main)
   --kernel-branch <ref>
                     Override omacom/linux-aurora branch (default: auto-detected from uname -r)
   --dry-run         Validate environment, detect branch and patches, do not modify system
