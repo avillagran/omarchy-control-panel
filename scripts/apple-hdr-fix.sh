@@ -2,7 +2,7 @@
 # Modular Apple Silicon HDR fix & Control Panel one-liner installer.
 #
 # Usage:
-#   bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/main/scripts/apple-hdr-fix.sh)
+#   bash ~/.config/omarchy/plugins/io.github.avillagran.omarchy-control-panel/scripts/apple-hdr-fix.sh
 #   bash scripts/apple-hdr-fix.sh [--install|--status|--status-short|--uninstall]
 #                                 [--kernel-only|--panel-only]
 #                                 [--ref <panel-branch>] [--kernel-branch <aurora-branch>]
@@ -478,7 +478,7 @@ install_kernel_fix() {
   rebuild_initramfs
 
   log "Done! Reboot to activate the patched appledrm module, then toggle HDR in Control Panel > Displays."
-  log "To undo at any time: bash <(curl -fsSL https://raw.githubusercontent.com/${REPO_SLUG}/${PANEL_REF}/scripts/apple-hdr-fix.sh) --uninstall"
+  log "To undo at any time: bash ~/.config/omarchy/plugins/io.github.avillagran.omarchy-control-panel/scripts/apple-hdr-fix.sh --uninstall"
 }
 
 uninstall_kernel_fix() {

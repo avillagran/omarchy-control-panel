@@ -43,14 +43,14 @@ On Apple Silicon Macs running `linux-aurora` (such as `7.3.0.aurora11`), HDR on 
 Install Control Panel and build the matching out-of-tree `appledrm.ko` override (verifies 100% `__ksymtab_*` exported symbol parity against the stock module, keeps the stock module untouched, backs up the stock initramfs with a Limine fallback entry, and skips any patch already present upstream):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/main/scripts/apple-hdr-fix.sh)
+bash ~/.config/omarchy/plugins/io.github.avillagran.omarchy-control-panel/scripts/apple-hdr-fix.sh
 ```
 
 Check status (no sudo) or undo the kernel override cleanly:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/main/scripts/apple-hdr-fix.sh) --status
-bash <(curl -fsSL https://raw.githubusercontent.com/avillagran/omarchy-control-panel/main/scripts/apple-hdr-fix.sh) --uninstall
+bash ~/.config/omarchy/plugins/io.github.avillagran.omarchy-control-panel/scripts/apple-hdr-fix.sh --status
+bash ~/.config/omarchy/plugins/io.github.avillagran.omarchy-control-panel/scripts/apple-hdr-fix.sh --uninstall
 ```
 
 Control Panel never runs `sudo` itself; when an Apple Silicon machine needs the kernel override, the Displays tab shows this same one-liner with a **Copy one-liner** button.
