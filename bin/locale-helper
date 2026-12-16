@@ -2,22 +2,49 @@
 # Root-owned helper for installing a glibc locale.
 # Intended to be installed once at /usr/local/bin/omarchy-control-panel-locale-helper
 # (owner root, mode 755). The plugin calls it with pkexec <helper> <locale>.
-set -uo pipefail
+set -euo pipefail
+export LC_ALL=C
+
+if [ "$#" -ne 1 ]; then
+  echo "Usage: $0 <locale>" >&2
+  exit 1
+fi
+
 v="$1"
-[ -n "$v" ] || exit 1
+if [[ ! "$v" =~ ^[a-z]{2}(_[A-Z]{2})?\.UTF-8$ ]]; then
+  echo "Invalid locale" >&2
+  exit 1
+fi
+
+target="${v} UTF-8"
 f=/etc/locale.gen
 d="$(dirname -- "$f")"
-cur="$(timeout 5 head -c 65536 "$f" 2>/dev/null || true)"
-# Enable the locale line (strip a leading '#'), add it if missing.
-cur="$(printf '%s\n' "$cur" | sed "/^#\? *${v} UTF-8/s/^# *//")"
-if ! printf '%s\n' "$cur" | grep -q "^${v} UTF-8"; then
-  cur="${cur}
-${v} UTF-8"
-fi
 TMP="$(mktemp "$d/.ocp-locale.XXXXXX")"
-chmod 644 "$TMP" 2>/dev/null || true
-printf '%s\n' "$cur" > "$TMP"
+trap 'rm -f "$TMP"' EXIT
+chmod 644 "$TMP"
+
+found=0
+if [ -r "$f" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    stripped="${line#\#}"
+    while [[ "$stripped" == " "* ]]; do
+      stripped="${stripped# }"
+    done
+    if [ "$stripped" = "$target" ] || [[ "$stripped" == "${target} "* ]] || [[ "$stripped" == "${target}"$'\t'* ]]; then
+      printf '%s\n' "$stripped" >> "$TMP"
+      found=1
+    else
+      printf '%s\n' "$line" >> "$TMP"
+    fi
+  done < "$f"
+fi
+
+if [ "$found" -eq 0 ]; then
+  printf '%s\n' "$target" >> "$TMP"
+fi
+
 mv -f "$TMP" "$f"
+trap - EXIT
 locale-gen
-localectl set-locale "$v"
+localectl set-locale -- "$v"
 echo "DONE:$v"
