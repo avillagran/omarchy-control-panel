@@ -83,7 +83,7 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
   - Inertial scrolling for the touchpad and, optionally, the mouse wheel ([omarchy-hyprland-inertia](https://github.com/avillagran/omarchy-hyprland-inertia), [details](#scroll-inertia))
   - 3-finger swipe to switch workspaces, into empty ones too or only between busy ones
 - **Animations**: system animations, workspace transition, flat pointer acceleration, speed/sensitivity
-- **Windows**: inner/outer gaps, font size, Omarchy's square single-window and no-gaps toggles, animations and workspace distribution (on Omarchy 4.6 and later, Omarchy's own per-monitor workspaces are left in charge)
+- **Windows**: inner/outer gaps, font size, Omarchy's square single-window and no-gaps toggles, animations, `SUPER+SHIFT+S` screenshots and workspace distribution (on Omarchy 4.6 and later, Omarchy's own per-monitor workspaces are left in charge)
 - **Displays**: layout, resolution/refresh/orientation/scale (with effective logical resolution readout and an opt-in **Intermediate scales** toggle that unlocks 125%, 150%, 175%, etc. on any panel via `debug:disable_scale_checks`), per-display **Color & HDR** (10-bit PQ HDR with SDR brightness/saturation/tone-curve controls and 15 s rollback on HDR-capable monitors, plus Display P3 / EDID / 10-bit profile selection on non-HDR panels), a color per monitor, and square/rounded/circle/none workspace indicators in the bar. Profiles remember a separate layout for each physical monitor combination using EDID identity rather than connector names.
 - **Devices**: keyboard backlight, APFS (macOS disks): mount and unmount through udisks (`udisksctl`, polkit asks when needed). The driver, [linux-apfs-rw-dkms](https://aur.archlinux.org/packages/linux-apfs-rw-dkms), comes from the AUR; the panel only links to it.
 - **Keyboard & Language**: physical layout, system language
@@ -94,6 +94,12 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
 ## Development: unified tooltips
 
 [Omarchy PR #15694](https://github.com/omacom/omarchy/pull/15694) adds shared themed hints and optional interactive cards. This Control Panel integration adds live appearance settings at the end of Windows, translated into all 19 UI languages.
+
+## What's new in 1.0.9
+
+- **Screenshots with `SUPER+SHIFT+S`**: a new switch in Windows, off by
+  default. It replaces the Omarchy shortcut on that key (Google Maps in most
+  regions), which comes back when you turn it off.
 
 ## What's new in 1.0.8
 

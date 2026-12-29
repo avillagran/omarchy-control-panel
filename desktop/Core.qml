@@ -232,6 +232,7 @@ Item {
   property bool middleBtnOff: false
   property bool browserCloseTabOn: true
   property bool browserRefreshOn: false
+  property bool screenshotShortcutOn: false
   property string defaultTerm: ""
   property string pluginDir: Qt.resolvedUrl(".").toString().replace("file://", "")
   readonly property string binDir: Quickshell.shellDir + "/../bin"
@@ -1262,6 +1263,7 @@ Item {
     tapToClick: false,
     browserCloseTab: true,
     browserRefresh: false,
+    screenshotShortcut: false,
     middleButtonScreenshotOff: false,
     inertia: false,
     inertiaMouse: false,
@@ -1427,6 +1429,14 @@ Item {
     if (saved.middleButtonScreenshotOff) {
       L.push('-- Disable middle-button screenshot (toggle "Middle-button screenshot")')
       L.push('hl.unbind("mouse:274")')
+    }
+
+    // SUPER+SHIFT+S takes a screenshot instead of Omarchy's web app. Hyprland
+    // reloads when this file changes, so dropping the lines restores whatever
+    // Omarchy or the user had on that key.
+    if (saved.screenshotShortcut) {
+      L.push('hl.unbind("SUPER + SHIFT + S")')
+      L.push('hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd("omarchy-capture-screenshot"), { description = "Screenshot" })')
     }
 
     // Atomic, symlink-safe write via external script (mktemp + mv -f).
@@ -2139,6 +2149,14 @@ Item {
     statusMessage = "SUPER+R · " + (on ? "on" : "off")
   }
 
+  function setScreenshotShortcut(on) {
+    screenshotShortcutOn = on
+    saved.screenshotShortcut = on
+    savePrefs()
+    writeLua()
+    statusMessage = t(uiLang, "screenshotShortcut") + " · " + (on ? "on" : "off")
+  }
+
   // Profiles: save/apply named sets of control-panel settings.
   property var profiles: []
   property string activeProfileId: ""
@@ -2169,6 +2187,7 @@ Item {
           fontBaseSize: 12,
           browserCloseTab: true,
           browserRefresh: false,
+          screenshotShortcut: false,
           wsAnimation: false,
           animations: true,
           flatAccel: false,
@@ -2201,6 +2220,7 @@ Item {
           fontBaseSize: 24,
           browserCloseTab: true,
           browserRefresh: false,
+          screenshotShortcut: false,
           wsAnimation: true,
           animations: true,
           flatAccel: false,
@@ -2300,6 +2320,7 @@ Item {
       fontBaseSize: saved.fontBaseSize,
       browserCloseTab: saved.browserCloseTab,
       browserRefresh: saved.browserRefresh,
+      screenshotShortcut: saved.screenshotShortcut,
       wsAnimation: saved.wsAnimation,
       animations: saved.animations,
       flatAccel: saved.flatAccel,
@@ -2489,6 +2510,10 @@ Item {
       root.browserRefreshOn = s.browserRefresh
       root.saved.browserRefresh = s.browserRefresh
       root.applySuperRBind()
+    }
+    if (s.screenshotShortcut !== undefined) {
+      root.screenshotShortcutOn = s.screenshotShortcut
+      root.saved.screenshotShortcut = s.screenshotShortcut
     }
     if (s.wsAnimation !== undefined) root.animSet(s.wsAnimation)
     if (s.animations !== undefined) root.applyAnimations(s.animations)
@@ -2766,6 +2791,8 @@ Item {
       browserCloseTabOn = saved.browserCloseTab
       saved.browserRefresh = d.browserRefresh === true
       browserRefreshOn = saved.browserRefresh
+      saved.screenshotShortcut = d.screenshotShortcut === true
+      screenshotShortcutOn = saved.screenshotShortcut
       saved.middleButtonScreenshotOff = d.middleButtonScreenshotOff === true
       middleBtnOff = saved.middleButtonScreenshotOff
       prefsLoaded = true
@@ -2804,6 +2831,7 @@ Item {
       tapToClick: tapToClick,
       browserCloseTab: browserCloseTabOn,
       browserRefresh: browserRefreshOn,
+      screenshotShortcut: screenshotShortcutOn,
       middleButtonScreenshotOff: middleBtnOff,
       singleMonitorWorkspaces: singleMonitorWorkspaces,
       multiMonitorWorkspaces: multiMonitorWorkspaces,
@@ -5922,6 +5950,11 @@ Item {
           label: root.t(root.uiLang, "nightLight")
           checked: root.nightLightOn
           onClicked: { root.nightLightOn = !root.nightLightOn; root.run("omarchy-toggle-nightlight") }
+        }
+        ToggleRow {
+          label: root.t(root.uiLang, "screenshotShortcut")
+          checked: root.screenshotShortcutOn
+          onClicked: { root.setScreenshotShortcut(!root.screenshotShortcutOn) }
         }
 
         GroupHeader {
