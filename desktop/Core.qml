@@ -1441,7 +1441,10 @@ Item {
   // so only our (natural-scroll-aware, inverted) swipe is active; while OFF we
   // regenerate it from the plugin's defaults so it works on its own. The two are
   // mutually exclusive, so there is never a double definition.
-  function syncGesturesFile() {
+  // Coalesced: a profile sets natural scroll and the swipe in one go, and two
+  // detached writers could finish out of order.
+  function syncGesturesFile() { Qt.callLater(root.writeGesturesFile) }
+  function writeGesturesFile() {
     var enabled = saved.swipe3 ? "true" : "false"
     var kind = saved.swipeEmpty === false ? "e" : "r"
     var leftTarget = kind + (saved.naturalScroll ? "+1" : "-1")
@@ -1528,6 +1531,8 @@ Item {
 
     if (!quiet) statusMessage = root.t(root.uiLang, "invScroll") + " · " + (on ? "on" : "off")
     writeLua()
+    // The 3-finger swipe follows the natural-scroll direction.
+    if (saved.swipe3) syncGesturesFile()
     syncTimer.restart()
     savePrefs()
   }
@@ -2750,9 +2755,13 @@ Item {
       saved.naturalScroll = naturalScroll
       tapToClick = d.tapToClick === true
       saved.tapToClick = tapToClick
-      // Before 1.0.5 the swipe only cycled busy workspaces (e±1). Regenerate
-      // the gesture file once so it follows the new default.
-      if (d.swipeEmpty === undefined && swipe3On) Qt.callLater(function() { root.savePrefs(); root.syncGesturesFile() })
+      // Bring a gesture file written by an older version up to date (e±1
+      // targets before 1.0.5, clash with Omarchy's own swipes before 1.0.8).
+      // The script only writes when the content changes, so this can't loop.
+      if (swipe3On) Qt.callLater(function() {
+        if (d.swipeEmpty === undefined) root.savePrefs()
+        root.syncGesturesFile()
+      })
       saved.browserCloseTab = d.browserCloseTab === true
       browserCloseTabOn = saved.browserCloseTab
       saved.browserRefresh = d.browserRefresh === true

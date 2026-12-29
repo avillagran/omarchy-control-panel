@@ -4,6 +4,7 @@ A bare "+1" made Hyprland create a new numbered workspace on every swipe,
 so windows ended up on workspaces like 261 and 264.
 """
 from pathlib import Path
+import os
 import re
 import subprocess
 import tempfile
@@ -54,6 +55,53 @@ class SwipeWorkspaceTargetsTest(unittest.TestCase):
         self.assertEqual(len(targets), 2)
         for line in targets:
             self.assertRegex(line, r'= kind \+ ', line.strip())
+
+    def test_omarchy_default_swipes_are_unset_only_when_loaded(self):
+        text = generate()
+        guard = text.index('if package.loaded["default.hypr.gestures"] then')
+        end = text.index('\nend\n', guard)
+        for direction in ('left', 'right'):
+            unset = f'hl.gesture({{ fingers = 3, direction = "{direction}", action = "unset" }})'
+            self.assertEqual(text.count(unset), 1)
+            self.assertTrue(guard < text.index(unset) < end)
+            self.assertGreater(text.index(f'direction = "{direction}", action = ocp_swipe('), end)
+
+    def test_unchanged_file_is_not_rewritten(self):
+        with tempfile.TemporaryDirectory(prefix='cp-swipe-') as folder:
+            root = Path(folder)
+            (root / 'input.lua').write_text('-- input\n')
+            output = root / 'control-panel-gestures.lua'
+            command = ['python3', str(SCRIPT), '--enabled', 'true', '--no-reload',
+                       '--input', str(root / 'input.lua'), '--output', str(output)]
+            subprocess.run(command, check=True, timeout=30)
+            os.utime(output, (1, 1))
+            subprocess.run(command, check=True, timeout=30)
+            self.assertEqual(output.stat().st_mtime, 1)
+
+    def test_natural_scroll_toggle_updates_the_swipe(self):
+        source = (PROJECT / 'desktop/Core.qml').read_text()
+        body = source.split('function setNaturalScroll(', 1)[1].split('\n  }\n', 1)[0]
+        self.assertIn('if (saved.swipe3) syncGesturesFile()', body)
+
+    def test_generated_lua_is_required_exactly_once(self):
+        for start, added in (('-- config\n', 1),
+                             ('-- require("control-panel")\n', 1),
+                             ('require("control-panel")\n', 0),
+                             ('require("hypr.control-panel")\n', 0),
+                             ("  require 'hypr.control-panel'\n", 0),
+                             ('require("hypr.control-panel-gestures")\n', 1)):
+            with self.subTest(start=start), tempfile.TemporaryDirectory(prefix='cp-req-') as folder:
+                root = Path(folder)
+                real = root / 'dotfiles.lua'
+                real.write_text(start)
+                link = root / 'hyprland.lua'
+                link.symlink_to(real)
+                for content in ('-- a', '-- a', '-- b'):
+                    subprocess.run(['bash', str(PROJECT / 'write-lua-atomic.sh'),
+                                    str(root / 'control-panel.lua'), content], check=True, timeout=30)
+                self.assertTrue(link.is_symlink())
+                self.assertTrue(real.read_text().startswith(start))
+                self.assertEqual(real.read_text().count('pcall(require, "hypr.control-panel")'), added)
 
 
 if __name__ == '__main__':

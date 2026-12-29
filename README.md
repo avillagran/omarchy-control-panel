@@ -65,7 +65,7 @@ Then, to leave no trace (all optional, none of it runs without the panel):
 
 - Delete `~/.config/hypr/control-panel.lua` and
   `~/.config/hypr/control-panel-gestures.lua`, and the `require("control-panel")`
-  line the panel added to `~/.config/hypr/hyprland.lua`.
+  line (or `pcall(require, "hypr.control-panel")`) the panel added to `~/.config/hypr/hyprland.lua`.
 - Delete `~/.local/state/omarchy/control-panel-prefs.json`,
   `~/.local/state/omarchy/control-panel-profiles.json`,
   `~/.local/state/omarchy/control-panel-display-topology` and the inertia build
@@ -94,6 +94,12 @@ A quick settings panel summoned from the Omarchy bar. It manages settings withou
 ## Development: unified tooltips
 
 [Omarchy PR #15694](https://github.com/omacom/omarchy/pull/15694) adds shared themed hints and optional interactive cards. This Control Panel integration adds live appearance settings at the end of Windows, translated into all 19 UI languages.
+
+## What's new in 1.0.8
+
+- **No more gesture errors on a fresh Omarchy 4.6**: the panel's 3-finger swipe replaces Omarchy's own instead of clashing with it. Gesture files from older versions are repaired when the panel opens.
+- **The 3-finger swipe follows natural scrolling** as soon as you toggle it.
+- **Settings survive a Hyprland reload on new installs**: the panel adds the line that loads `control-panel.lua` to `hyprland.lua` when it is missing.
 
 ## What's new in 1.0.7
 
